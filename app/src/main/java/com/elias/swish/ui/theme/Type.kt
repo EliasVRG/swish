@@ -27,9 +27,13 @@ val SwishTypography = Typography(
     headlineMedium = Display.copy(fontSize = 28.sp, lineHeight = 32.sp),
     // Números dos cartões pequenos.
     headlineSmall = Display.copy(fontSize = 30.sp, lineHeight = 32.sp),
+    // Porcentagem de cada linha do histórico.
+    titleLarge = Display.copy(fontSize = 22.sp, lineHeight = 26.sp),
     titleMedium = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium),
     bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 22.sp),
     bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
+    // Texto secundário pequeno (datas, "38/60 · 24 min").
+    bodySmall = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
     // Rótulos em caixa alta ("ÚLTIMO TREINO", "ARREMESSOS").
     labelMedium = TextStyle(fontSize = 13.sp, letterSpacing = 1.sp),
     labelSmall = TextStyle(fontSize = 12.sp),

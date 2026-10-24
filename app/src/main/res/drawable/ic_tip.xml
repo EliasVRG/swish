@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone da dica do tripé, do protótipo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M12,3 V6 M5,12 H2 M22,12 H19 M6.3,6.3 L4.2,4.2 M17.7,6.3 L19.8,4.2 M17,14 A5,5 0 1,1 7,14 A5,5 0 1,1 17,14 Z"
+        android:strokeWidth="2"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

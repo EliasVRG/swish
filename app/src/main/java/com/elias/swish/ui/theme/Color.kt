@@ -17,3 +17,4 @@ val TextBody = Color(0xFFD4D4D8)
 val TextSecondary = Color(0xFFA1A1AA)
 
 val RecRed = Color(0xFFEF4444)
+val BarMuted = Color(0xFF5B5F68)
