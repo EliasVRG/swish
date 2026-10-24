@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.elias.swish.R
+import com.elias.swish.ui.camera.rememberCameraPermission
 import com.elias.swish.ui.screens.HistoryScreen
 import com.elias.swish.ui.screens.HomeScreen
 import com.elias.swish.ui.screens.RecordingScreen
@@ -28,6 +29,7 @@ import com.elias.swish.ui.screens.SummaryScreen
 fun SwishApp(vm: SwishViewModel = viewModel()) {
     // rememberSaveable mantém a tela atual quando o celular gira ou o app volta do fundo.
     var screen by rememberSaveable { mutableStateOf(Screen.Home) }
+    val camera = rememberCameraPermission()
 
     // Botão/gesto de voltar do Android. No Início fica desligado e o Android fecha o app.
     BackHandler(enabled = screen != Screen.Home) {
@@ -54,6 +56,8 @@ fun SwishApp(vm: SwishViewModel = viewModel()) {
             Screen.Home -> HomeScreen(vm.sessions, onStartTraining = { screen = Screen.Setup }, modifier)
             Screen.History -> HistoryScreen(vm.sessions, modifier)
             Screen.Setup -> SetupScreen(
+                cameraGranted = camera.granted,
+                onRequestCamera = camera.request,
                 onBack = { screen = Screen.Home },
                 onStartRecording = {
                     vm.startTraining()

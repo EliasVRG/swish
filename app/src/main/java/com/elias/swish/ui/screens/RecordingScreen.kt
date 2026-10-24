@@ -22,9 +22,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -49,9 +51,17 @@ fun RecordingScreen(
     onTogglePause: () -> Unit,
     onFinish: () -> Unit,
     modifier: Modifier = Modifier,
+    cameraOn: Boolean = true,
 ) {
+    // Tela não apaga sozinha durante o treino.
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+
     Column(modifier.fillMaxSize()) {
-        CameraArea(height = 400.dp) {
+        CameraArea(height = 400.dp, cameraOn = cameraOn) {
             // Cronômetro com a bolinha vermelha (cinza quando pausado).
             OverlayChip(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -199,6 +209,7 @@ private fun RecordingPreview() {
             onShot = {},
             onTogglePause = {},
             onFinish = {},
+            cameraOn = false,
         )
     }
 }

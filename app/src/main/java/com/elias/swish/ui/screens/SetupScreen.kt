@@ -14,12 +14,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.elias.swish.R
@@ -35,9 +38,36 @@ import com.elias.swish.ui.theme.SwishTheme
 private val checks = listOf("Tabela detectada", "Aro detectado", "Celular estável no tripé")
 
 @Composable
-fun SetupScreen(onBack: () -> Unit, onStartRecording: () -> Unit, modifier: Modifier = Modifier) {
+fun SetupScreen(
+    cameraGranted: Boolean,
+    onRequestCamera: () -> Unit,
+    onBack: () -> Unit,
+    onStartRecording: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // Pede a permissão assim que a tela abre, se ainda não tiver.
+    LaunchedEffect(Unit) {
+        if (!cameraGranted) onRequestCamera()
+    }
+
     Column(modifier.fillMaxSize()) {
-        CameraArea(height = 440.dp) {
+        CameraArea(height = 440.dp, cameraOn = cameraGranted) {
+            if (!cameraGranted) {
+                Column(
+                    Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 40.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        "O Swish precisa da câmera para contar os arremessos.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                    )
+                    OutlinedButton(onClick = onRequestCamera) { Text("Permitir câmera") }
+                }
+            }
             IconButton(
                 onClick = onBack,
                 modifier = Modifier
@@ -67,7 +97,7 @@ fun SetupScreen(onBack: () -> Unit, onStartRecording: () -> Unit, modifier: Modi
                 checks.forEach { CheckItem(it) }
             }
             Spacer(Modifier.weight(1f))
-            PrimaryButton("Começar a gravar", onClick = onStartRecording)
+            PrimaryButton("Começar a gravar", onClick = onStartRecording, enabled = cameraGranted)
         }
     }
 }
@@ -95,5 +125,5 @@ private fun CheckItem(label: String) {
 @Preview(widthDp = 390, heightDp = 844, showBackground = true, backgroundColor = 0xFF0E0F11)
 @Composable
 private fun SetupPreview() {
-    SwishTheme { SetupScreen(onBack = {}, onStartRecording = {}) }
+    SwishTheme { SetupScreen(cameraGranted = false, onRequestCamera = {}, onBack = {}, onStartRecording = {}) }
 }
