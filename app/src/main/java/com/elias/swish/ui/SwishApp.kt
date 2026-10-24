@@ -11,14 +11,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.elias.swish.R
-import com.elias.swish.data.sampleSessions
 import com.elias.swish.ui.screens.HistoryScreen
 import com.elias.swish.ui.screens.HomeScreen
 import com.elias.swish.ui.screens.RecordingScreen
@@ -26,15 +25,20 @@ import com.elias.swish.ui.screens.SetupScreen
 import com.elias.swish.ui.screens.SummaryScreen
 
 @Composable
-fun SwishApp() {
+fun SwishApp(vm: SwishViewModel = viewModel()) {
     // rememberSaveable mantém a tela atual quando o celular gira ou o app volta do fundo.
     var screen by rememberSaveable { mutableStateOf(Screen.Home) }
-    // Dados de exemplo até o banco de dados entrar.
-    val sessions = remember { sampleSessions() }
 
-    // Botão/gesto de voltar do Android: sobe para a tela "pai". No Início, fecha o app.
-    BackHandler(enabled = screen.parent != null) {
-        screen = screen.parent ?: Screen.Home
+    // Botão/gesto de voltar do Android. No Início fica desligado e o Android fecha o app.
+    BackHandler(enabled = screen != Screen.Home) {
+        when (screen) {
+            Screen.Summary -> Unit // ignora: precisa escolher Salvar ou Descartar
+            Screen.Recording -> {
+                vm.discardTraining()
+                screen = Screen.Setup
+            }
+            else -> screen = screen.parent ?: Screen.Home
+        }
     }
 
     Scaffold(
@@ -47,17 +51,40 @@ fun SwishApp() {
     ) { padding ->
         val modifier = Modifier.padding(padding)
         when (screen) {
-            Screen.Home -> HomeScreen(sessions, onStartTraining = { screen = Screen.Setup }, modifier)
-            Screen.History -> HistoryScreen(sessions, modifier)
+            Screen.Home -> HomeScreen(vm.sessions, onStartTraining = { screen = Screen.Setup }, modifier)
+            Screen.History -> HistoryScreen(vm.sessions, modifier)
             Screen.Setup -> SetupScreen(
                 onBack = { screen = Screen.Home },
-                onStartRecording = { screen = Screen.Recording },
+                onStartRecording = {
+                    vm.startTraining()
+                    screen = Screen.Recording
+                },
                 modifier = modifier,
             )
-            Screen.Recording -> RecordingScreen(onFinish = { screen = Screen.Summary }, modifier)
+            Screen.Recording -> RecordingScreen(
+                counter = vm.counter,
+                elapsedSeconds = vm.elapsedSeconds,
+                paused = vm.paused,
+                onShot = vm::recordShot,
+                onTogglePause = vm::togglePause,
+                onFinish = {
+                    vm.finishTraining()
+                    screen = Screen.Summary
+                },
+                modifier = modifier,
+            )
             Screen.Summary -> SummaryScreen(
-                onDiscard = { screen = Screen.Home },
-                onSave = { screen = Screen.History },
+                counter = vm.counter,
+                elapsedSeconds = vm.elapsedSeconds,
+                previous = vm.sessions.firstOrNull(),
+                onDiscard = {
+                    vm.discardTraining()
+                    screen = Screen.Home
+                },
+                onSave = {
+                    vm.saveTraining()
+                    screen = Screen.History
+                },
                 modifier = modifier,
             )
         }

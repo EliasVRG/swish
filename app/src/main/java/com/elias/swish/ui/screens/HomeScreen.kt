@@ -32,6 +32,7 @@ import com.elias.swish.data.TrainingSession
 import com.elias.swish.data.overview
 import com.elias.swish.data.sampleSessions
 import com.elias.swish.ui.components.PctBar
+import com.elias.swish.ui.components.PrimaryButton
 import com.elias.swish.ui.components.SectionLabel
 import com.elias.swish.ui.components.StatTile
 import com.elias.swish.ui.components.SwishCard
