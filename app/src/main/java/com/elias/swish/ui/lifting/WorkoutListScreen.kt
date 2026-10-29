@@ -51,18 +51,20 @@ import java.time.LocalDateTime
 
 /**
  * Início da aba Musculação. "Treinos" lista os planos importados (tocar abre o treino,
- * segurar apaga); "Feitos" lista os treinos já feitos.
+ * segurar apaga); "Feitos" lista os treinos já feitos (tocar abre o resumo).
  */
 @Composable
 fun WorkoutListScreen(
     workouts: List<StoredWorkout>,
     logs: List<StoredWorkout>,
+    showingDone: Boolean,
+    onShowingDoneChange: (Boolean) -> Unit,
     onStart: (StoredWorkout) -> Unit,
+    onOpenDone: (Workout) -> Unit,
     onImport: (String) -> WorkoutParseResult,
     onDelete: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var showingDone by rememberSaveable { mutableStateOf(false) }
     var importing by rememberSaveable { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<StoredWorkout?>(null) }
 
@@ -75,7 +77,7 @@ fun WorkoutListScreen(
             Segmented(
                 options = listOf("Treinos", "Feitos"),
                 selected = if (showingDone) 1 else 0,
-                onSelect = { showingDone = it == 1 },
+                onSelect = { onShowingDoneChange(it == 1) },
             )
         }
 
@@ -86,7 +88,7 @@ fun WorkoutListScreen(
         ) {
             if (showingDone) {
                 if (logs.isEmpty()) item { EmptyNote("Os treinos que você terminar aparecem aqui.") }
-                items(logs, key = { it.id }) { DoneCard(it.workout) }
+                items(logs, key = { it.id }) { DoneCard(it.workout, onClick = { onOpenDone(it.workout) }) }
             } else {
                 if (workouts.isEmpty()) {
                     item {
@@ -226,14 +228,20 @@ private fun Tag(text: String, accent: Boolean = false) {
 
 /** Cartão de um treino feito: quando, quanto durou, séries e volume. */
 @Composable
-private fun DoneCard(workout: Workout) {
-    val at = workout.performedAt
-    val whenText = at?.let { "${it.toLocalDate().shortLabel()} · %02d:%02d".format(it.hour, it.minute) }
-    SwishCard(Modifier.fillMaxWidth(), radius = 18.dp, contentPadding = PaddingValues(16.dp), spacing = 6.dp) {
+private fun DoneCard(workout: Workout, onClick: () -> Unit) {
+    SwishCard(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick),
+        radius = 18.dp,
+        contentPadding = PaddingValues(16.dp),
+        spacing = 6.dp,
+    ) {
         Text(workout.name, style = MaterialTheme.typography.titleLarge)
         Text(
             listOfNotNull(
-                whenText,
+                workout.performedAt?.let(::performedLabel),
                 workout.durationMinutes?.let { "$it min" },
                 "${workout.doneSets} séries",
                 "${formatVolume(workout.volumeKg)} kg de volume",
@@ -243,6 +251,10 @@ private fun DoneCard(workout: Workout) {
         )
     }
 }
+
+/** "Qui, 29 out · 18:30" */
+fun performedLabel(at: LocalDateTime): String =
+    "${at.toLocalDate().shortLabel()} · %02d:%02d".format(at.hour, at.minute)
 
 private fun previewWorkout(name: String, performedAt: LocalDateTime? = null) = Workout(
     name = name,
@@ -266,7 +278,10 @@ private fun WorkoutListPreview() {
                 StoredWorkout(2, previewWorkout("Treino B – Costas e bíceps")),
             ),
             logs = emptyList(),
+            showingDone = false,
+            onShowingDoneChange = {},
             onStart = {},
+            onOpenDone = {},
             onImport = { WorkoutParseResult.Error("") },
             onDelete = {},
         )
