@@ -10,6 +10,7 @@ camerax = "1.4.2"
 room = "2.7.1"
 litert = "1.0.1"
 junit = "4.13.2"
+kotlinxSerialization = "1.8.1"
 # A versão do KSP acompanha a do Kotlin: mudou uma, muda a outra.
 ksp = "2.1.20-1.0.32"
 
@@ -32,6 +33,7 @@ junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
