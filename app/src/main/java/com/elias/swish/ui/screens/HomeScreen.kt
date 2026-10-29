@@ -1,6 +1,7 @@
 package com.elias.swish.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -19,6 +21,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -45,6 +49,7 @@ import java.time.LocalDate
 fun HomeScreen(
     sessions: List<TrainingSession>,
     onStartTraining: () -> Unit,
+    onOpenHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val overview = sessions.overview()
@@ -66,6 +71,7 @@ fun HomeScreen(
                 StatTile("${overview.weekShots}", "arremessos na semana", Modifier.weight(1f))
                 StatTile("${overview.avgPct}%", "média geral", Modifier.weight(1f))
             }
+            HistoryLink(sessions.size, onOpenHistory)
             TripodTip()
         }
         PrimaryButton(
@@ -147,6 +153,46 @@ private fun FirstTrainingCard() {
     }
 }
 
+/** Entrada para o Histórico, que antes era uma aba e agora fica dentro de Arremesso. */
+@Composable
+private fun HistoryLink(savedCount: Int, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    SwishCard(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .clickable(onClick = onClick),
+        radius = 16.dp,
+        contentPadding = PaddingValues(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(
+                painterResource(R.drawable.ic_history),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp),
+            )
+            Column(Modifier.weight(1f)) {
+                Text("Histórico", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (savedCount == 1) "1 treino salvo" else "$savedCount treinos salvos",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            // A seta de voltar girada serve de "abrir".
+            Icon(
+                painterResource(R.drawable.ic_back),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .size(20.dp)
+                    .rotate(180f),
+            )
+        }
+    }
+}
+
 @Composable
 private fun TripodTip() {
     SwishCard(
@@ -173,5 +219,5 @@ private fun TripodTip() {
 @Preview(widthDp = 390, heightDp = 844, showBackground = true, backgroundColor = 0xFF0E0F11)
 @Composable
 private fun HomePreview() {
-    SwishTheme { HomeScreen(sessions = sampleSessions(), onStartTraining = {}) }
+    SwishTheme { HomeScreen(sessions = sampleSessions(), onStartTraining = {}, onOpenHistory = {}) }
 }
