@@ -1,5 +1,5 @@
 # Catálogo único de versões. Cada biblioteca entra na parte em que passa a ser usada;
-# LiteRT e Room ainda vão chegar.
+# LiteRT ainda vai chegar.
 [versions]
 agp = "8.9.1"
 kotlin = "2.1.20"
@@ -8,6 +8,9 @@ activityCompose = "1.10.1"
 composeBom = "2025.04.00"
 lifecycle = "2.8.7"
 camerax = "1.4.2"
+room = "2.7.1"
+# A versão do KSP acompanha a do Kotlin: mudou uma, muda a outra.
+ksp = "2.1.20-1.0.32"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -22,8 +25,12 @@ androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "l
 androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
 androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
 androidx-camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
+androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
+androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
+androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

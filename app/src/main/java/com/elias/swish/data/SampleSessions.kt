@@ -3,8 +3,8 @@ package com.elias.swish.data
 import java.time.LocalDate
 
 /**
- * Treinos de exemplo, os mesmos números do protótipo, com datas relativas a hoje
- * para os totais da semana fazerem sentido. Some quando o banco de dados entrar.
+ * Treinos de exemplo, os mesmos números do protótipo. Usados só nos @Preview das telas;
+ * o app de verdade lê do banco.
  */
 fun sampleSessions(today: LocalDate = LocalDate.now()): List<TrainingSession> = listOf(
     TrainingSession(6, today.minusDays(1), made = 38, attempts = 60, durationMinutes = 24),

@@ -50,6 +50,17 @@ fun HistoryScreen(sessions: List<TrainingSession>, modifier: Modifier = Modifier
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item { Text("Histórico", style = MaterialTheme.typography.headlineLarge) }
+        if (sessions.isEmpty()) {
+            item {
+                Text(
+                    "Os treinos que você salvar aparecem aqui.",
+                    modifier = Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            return@LazyColumn
+        }
         item { PctChart(sessions.take(CHART_SESSIONS).reversed(), Modifier.padding(top = 10.dp)) }
         item {
             Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

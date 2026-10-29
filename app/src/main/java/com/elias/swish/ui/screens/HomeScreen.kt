@@ -23,7 +23,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -61,20 +60,13 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Header()
-            if (last != null) LastSessionCard(last)
+            if (last != null) LastSessionCard(last) else FirstTrainingCard()
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatTile("${overview.weekSessions}", "treinos na semana", Modifier.weight(1f))
                 StatTile("${overview.weekShots}", "arremessos na semana", Modifier.weight(1f))
                 StatTile("${overview.avgPct}%", "média geral", Modifier.weight(1f))
             }
             TripodTip()
-            Text(
-                "Dados de exemplo",
-                modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
         }
         PrimaryButton(
             "Iniciar treino",
@@ -140,6 +132,18 @@ private fun LastSessionCard(session: TrainingSession) {
             }
         }
         PctBar(session.pct, Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun FirstTrainingCard() {
+    SwishCard(Modifier.fillMaxWidth()) {
+        SectionLabel("Último treino")
+        Text(
+            "Nenhum treino ainda. Toque em Iniciar treino para gravar o primeiro.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = TextBody,
+        )
     }
 }
 

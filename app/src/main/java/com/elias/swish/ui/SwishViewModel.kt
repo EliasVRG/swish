@@ -1,29 +1,36 @@
 package com.elias.swish.ui
 
+import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.elias.swish.data.TrainingSession
-import com.elias.swish.data.sampleSessions
+import com.elias.swish.data.db.SwishDatabase
 import com.elias.swish.training.ShotCounter
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 /**
- * Guarda o estado do app fora das telas: a lista de treinos e o treino em andamento.
+ * Guarda o estado do app fora das telas: os treinos salvos e o treino em andamento.
  * Um ViewModel sobrevive quando o celular gira, então o cronômetro e a contagem não zeram.
+ * É um AndroidViewModel só para ter o Context que abre o banco.
  */
-class SwishViewModel : ViewModel() {
+class SwishViewModel(application: Application) : AndroidViewModel(application) {
 
-    /** Mais recente primeiro. Dados de exemplo até o banco de dados entrar. */
-    val sessions = mutableStateListOf<TrainingSession>().apply { addAll(sampleSessions()) }
+    private val dao = SwishDatabase.get(application).trainingDao()
+
+    /** Treinos salvos, mais recente primeiro. Atualiza sozinho quando um treino é salvo. */
+    val sessions: StateFlow<List<TrainingSession>> = dao.observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     var counter by mutableStateOf(ShotCounter())
         private set
@@ -61,20 +68,19 @@ class SwishViewModel : ViewModel() {
         timer = null
     }
 
-    /** Salva o treino no topo da lista. Treino sem nenhum arremesso não é salvo. */
+    /** Grava o treino no banco. Treino sem nenhum arremesso não é salvo. */
     fun saveTraining() {
         finishTraining()
-        if (counter.attempts > 0) {
-            sessions.add(
-                0,
-                TrainingSession(
-                    id = (sessions.maxOfOrNull { it.id } ?: 0) + 1,
-                    date = LocalDate.now(),
-                    made = counter.made,
-                    attempts = counter.attempts,
-                    durationMinutes = maxOf(1, (elapsedSeconds + 30) / 60),
-                ),
+        val finished = counter
+        if (finished.attempts > 0) {
+            val session = TrainingSession(
+                date = LocalDate.now(),
+                made = finished.made,
+                attempts = finished.attempts,
+                durationMinutes = maxOf(1, (elapsedSeconds + 30) / 60),
             )
+            // Escrever no banco é lento para a thread da tela; o Room roda isso em segundo plano.
+            viewModelScope.launch { dao.insert(session) }
         }
         counter = ShotCounter()
     }
