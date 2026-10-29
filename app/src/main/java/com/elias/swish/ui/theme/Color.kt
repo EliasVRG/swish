@@ -18,3 +18,6 @@ val TextSecondary = Color(0xFFA1A1AA)
 
 val RecRed = Color(0xFFEF4444)
 val BarMuted = Color(0xFF5B5F68)
+
+// Musculação: série e exercício concluídos.
+val DoneGreen = Color(0xFF4FD1A0)

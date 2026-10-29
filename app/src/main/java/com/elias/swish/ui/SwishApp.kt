@@ -10,6 +10,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,6 +21,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.elias.swish.R
 import com.elias.swish.ui.camera.rememberCameraPermission
+import com.elias.swish.ui.lifting.LiftingViewModel
+import com.elias.swish.ui.lifting.WorkoutListScreen
+import com.elias.swish.ui.lifting.WorkoutRunScreen
 import com.elias.swish.ui.screens.HistoryScreen
 import com.elias.swish.ui.screens.HomeScreen
 import com.elias.swish.ui.screens.RecordingScreen
@@ -27,13 +31,18 @@ import com.elias.swish.ui.screens.SetupScreen
 import com.elias.swish.ui.screens.SummaryScreen
 
 @Composable
-fun SwishApp(vm: SwishViewModel = viewModel()) {
+fun SwishApp(
+    vm: SwishViewModel = viewModel(),
+    lifting: LiftingViewModel = viewModel(),
+) {
     // rememberSaveable mantém a tela atual quando o celular gira ou o app volta do fundo.
     var screen by rememberSaveable { mutableStateOf(Screen.Home) }
     val camera = rememberCameraPermission()
     // Lista do banco; o collect só fica ativo enquanto o app está visível.
     val sessions by vm.sessions.collectAsStateWithLifecycle()
     val modelStatus by vm.detection.status.collectAsStateWithLifecycle()
+    val workouts by lifting.workouts.collectAsStateWithLifecycle()
+    val workoutLogs by lifting.logs.collectAsStateWithLifecycle()
 
     // Botão/gesto de voltar do Android. No Início fica desligado e o Android fecha o app.
     BackHandler(enabled = screen != Screen.Home) {
@@ -51,14 +60,19 @@ fun SwishApp(vm: SwishViewModel = viewModel()) {
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (screen.showsBottomBar) {
-                BottomBar(current = screen, onSelect = { screen = it })
+                BottomBar(current = screen.tab, onSelect = { screen = it.root })
             }
         },
     ) { padding ->
         val modifier = Modifier.padding(padding)
         when (screen) {
-            Screen.Home -> HomeScreen(sessions, onStartTraining = { screen = Screen.Setup }, modifier)
-            Screen.History -> HistoryScreen(sessions, modifier)
+            Screen.Home -> HomeScreen(
+                sessions,
+                onStartTraining = { screen = Screen.Setup },
+                onOpenHistory = { screen = Screen.History },
+                modifier,
+            )
+            Screen.History -> HistoryScreen(sessions, onBack = { screen = Screen.Home }, modifier)
             Screen.Setup -> SetupScreen(
                 cameraGranted = camera.granted,
                 onRequestCamera = camera.request,
@@ -111,12 +125,51 @@ fun SwishApp(vm: SwishViewModel = viewModel()) {
                 },
                 modifier = modifier,
             )
+            Screen.Workouts -> WorkoutListScreen(
+                workouts = workouts,
+                logs = workoutLogs,
+                onStart = {
+                    lifting.startWorkout(it)
+                    screen = Screen.WorkoutInProgress
+                },
+                onImport = lifting::importWorkout,
+                onDelete = lifting::deleteWorkout,
+                modifier = modifier,
+            )
+            Screen.WorkoutInProgress -> {
+                val run = lifting.run
+                if (run == null) {
+                    // O Android fechou o app no meio do treino e a tela voltou sem ele: volta para a lista.
+                    LaunchedEffect(Unit) { screen = Screen.Workouts }
+                } else {
+                    WorkoutRunScreen(
+                        run = run,
+                        countdown = lifting.countdown,
+                        now = lifting.now,
+                        onEdit = lifting::edit,
+                        onToggleSet = lifting::toggleSet,
+                        onStartTimedSet = lifting::startTimedSet,
+                        onAdjustRest = lifting::adjustRest,
+                        onDismissCountdown = lifting::dismissCountdown,
+                        onStopHold = lifting::stopHold,
+                        onFinish = {
+                            lifting.finishWorkout() // o resumo entra na parte 5
+                            screen = Screen.Workouts
+                        },
+                        onLeave = {
+                            lifting.leaveWorkout()
+                            screen = Screen.Workouts
+                        },
+                        modifier = modifier,
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun BottomBar(current: Screen, onSelect: (Screen) -> Unit) {
+private fun BottomBar(current: Tab, onSelect: (Tab) -> Unit) {
     val colors = NavigationBarItemDefaults.colors(
         selectedIconColor = MaterialTheme.colorScheme.primary,
         selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -126,17 +179,17 @@ private fun BottomBar(current: Screen, onSelect: (Screen) -> Unit) {
     )
     NavigationBar(containerColor = MaterialTheme.colorScheme.background) {
         NavigationBarItem(
-            selected = current == Screen.Home,
-            onClick = { onSelect(Screen.Home) },
-            icon = { Icon(painterResource(R.drawable.ic_home), contentDescription = null) },
-            label = { Text("Início") },
+            selected = current == Tab.Shots,
+            onClick = { onSelect(Tab.Shots) },
+            icon = { Icon(painterResource(R.drawable.ic_ball), contentDescription = null) },
+            label = { Text("Arremesso") },
             colors = colors,
         )
         NavigationBarItem(
-            selected = current == Screen.History,
-            onClick = { onSelect(Screen.History) },
-            icon = { Icon(painterResource(R.drawable.ic_history), contentDescription = null) },
-            label = { Text("Histórico") },
+            selected = current == Tab.Lifting,
+            onClick = { onSelect(Tab.Lifting) },
+            icon = { Icon(painterResource(R.drawable.ic_dumbbell), contentDescription = null) },
+            label = { Text("Musculação") },
             colors = colors,
         )
     }

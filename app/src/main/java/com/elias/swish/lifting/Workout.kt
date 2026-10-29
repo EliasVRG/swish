@@ -1,0 +1,71 @@
+package com.elias.swish.lifting
+
+import java.time.LocalDateTime
+
+/** Como o exercício é medido: repetições com peso, ou tempo segurando (isometria, como a prancha). */
+enum class ExerciseType { Reps, Time }
+
+/**
+ * Os números de uma série. Num exercício de [ExerciseType.Reps] valem [reps] e [weightKg]
+ * (null é peso do corpo); num de [ExerciseType.Time] vale só [seconds].
+ */
+data class SetValues(
+    val reps: Int = 0,
+    val weightKg: Double? = null,
+    val seconds: Int = 0,
+)
+
+/** Uma série: o que o plano pede ([target]) e o que você fez ([done], null até marcar). */
+data class WorkoutSet(
+    val target: SetValues,
+    val done: SetValues? = null,
+) {
+    val isDone: Boolean get() = done != null
+}
+
+data class Exercise(
+    val name: String,
+    val type: ExerciseType,
+    val sets: List<WorkoutSet>,
+    /** Nome em inglês, usado para achar o exercício na wger. */
+    val search: String? = null,
+    /** Descanso deste exercício; null usa o padrão do treino. */
+    val restSeconds: Int? = null,
+    val notes: String? = null,
+) {
+    val isDone: Boolean get() = sets.all { it.isDone }
+}
+
+/**
+ * Um treino de musculação. Importado do JSON ele é um plano (sem [performedAt]);
+ * depois de feito, guarda quando foi, quanto durou e o [WorkoutSet.done] de cada série.
+ */
+data class Workout(
+    val name: String,
+    val exercises: List<Exercise>,
+    val defaultRestSeconds: Int = DEFAULT_REST_SECONDS,
+    val performedAt: LocalDateTime? = null,
+    val durationMinutes: Int? = null,
+) {
+    fun restFor(exercise: Exercise): Int = exercise.restSeconds ?: defaultRestSeconds
+
+    val totalSets: Int get() = exercises.sumOf { it.sets.size }
+    val doneSets: Int get() = exercises.sumOf { e -> e.sets.count { it.isDone } }
+
+    /** Volume em kg (reps × peso) das séries feitas. Peso do corpo e exercícios por tempo não entram. */
+    val volumeKg: Double
+        get() = exercises
+            .filter { it.type == ExerciseType.Reps }
+            .sumOf { e -> e.sets.sumOf { s -> s.done?.let { it.reps * (it.weightKg ?: 0.0) } ?: 0.0 } }
+
+    /** O mesmo treino como plano, sem nada marcado, para fazer de novo. */
+    fun asPlan(): Workout = copy(
+        exercises = exercises.map { e -> e.copy(sets = e.sets.map { it.copy(done = null) }) },
+        performedAt = null,
+        durationMinutes = null,
+    )
+
+    companion object {
+        const val DEFAULT_REST_SECONDS = 90
+    }
+}

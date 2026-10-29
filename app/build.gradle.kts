@@ -65,6 +65,9 @@ dependencies {
     // LiteRT (novo nome do TensorFlow Lite): roda o modelo de detecção no celular.
     implementation(libs.litert)
 
+    // Lê e escreve o JSON dos treinos de musculação. Só a árvore de JSON, sem o plugin de anotações.
+    implementation(libs.kotlinx.serialization.json)
+
     testImplementation(libs.junit)
 
     implementation(platform(libs.androidx.compose.bom))
