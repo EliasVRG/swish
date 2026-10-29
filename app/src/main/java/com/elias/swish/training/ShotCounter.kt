@@ -6,8 +6,8 @@ import com.elias.swish.data.pctOf
  * A contagem de um treino: a lista de arremessos em ordem, true = cesta.
  *
  * É imutável: registrar um arremesso devolve um novo ShotCounter. Assim o Compose
- * percebe a mudança sozinho. Hoje quem chama record() são os botões de simulação;
- * depois vai ser o detector de bola, sem mudar nada aqui.
+ * percebe a mudança sozinho. Quem chama record() é a regra de contagem (ShotTracker)
+ * ou os botões de correção manual.
  */
 data class ShotCounter(val shots: List<Boolean> = emptyList()) {
     val attempts: Int get() = shots.size
@@ -31,4 +31,7 @@ data class ShotCounter(val shots: List<Boolean> = emptyList()) {
         }
 
     fun record(made: Boolean): ShotCounter = copy(shots = shots + made)
+
+    /** Tira o último arremesso, para corrigir uma contagem errada. */
+    fun undo(): ShotCounter = copy(shots = shots.dropLast(1))
 }

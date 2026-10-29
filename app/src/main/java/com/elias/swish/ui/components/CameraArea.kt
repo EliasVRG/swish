@@ -1,5 +1,8 @@
 package com.elias.swish.ui.components
 
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.video.Recorder
+import androidx.camera.video.VideoCapture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -22,12 +25,16 @@ private val OverlayBackground = Color(0xB30E0F11) // fundo escuro 70% opaco
 /**
  * Área da câmera com os elementos por cima ([content]).
  * Com [cameraOn] falso (sem permissão, ou no @Preview) fica só o fundo escuro.
+ * [analyzer], [videoCapture] e [onBound] vão direto para o [CameraPreview].
  */
 @Composable
 fun CameraArea(
     height: Dp,
     cameraOn: Boolean,
     modifier: Modifier = Modifier,
+    analyzer: ImageAnalysis.Analyzer? = null,
+    videoCapture: VideoCapture<Recorder>? = null,
+    onBound: () -> Unit = {},
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     Box(
@@ -37,12 +44,12 @@ fun CameraArea(
             .clipToBounds()
             .background(CameraBackground),
     ) {
-        if (cameraOn) CameraPreview(Modifier.fillMaxSize())
+        if (cameraOn) CameraPreview(Modifier.fillMaxSize(), analyzer, videoCapture, onBound)
         content()
     }
 }
 
-/** Etiqueta escura semitransparente por cima da câmera ("1080p · 60 fps", cronômetro). */
+/** Etiqueta escura semitransparente por cima da câmera (cronômetro, status da detecção). */
 @Composable
 fun OverlayChip(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(

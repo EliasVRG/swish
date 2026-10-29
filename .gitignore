@@ -12,3 +12,7 @@
 *.aab
 # Vídeos de treino e modelos grandes não vão para o repositório
 *.mp4
+# Ferramentas de PC (tools/)
+.venv/
+*.pt
+*_saved_model/

@@ -44,6 +44,7 @@ fun SummaryScreen(
     counter: ShotCounter,
     elapsedSeconds: Int,
     previous: TrainingSession?,
+    videoSaved: Boolean,
     onDiscard: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
@@ -92,6 +93,7 @@ fun SummaryScreen(
             }
 
             ShotByShot(counter)
+            if (videoSaved) VideoSavedCard()
         }
         Row(
             Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
@@ -139,6 +141,18 @@ private fun ShotByShot(counter: ShotCounter) {
 }
 
 @Composable
+private fun VideoSavedCard() {
+    SwishCard(Modifier.fillMaxWidth(), radius = 16.dp, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp), spacing = 2.dp) {
+        Text("Vídeo salvo", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Na galeria, em Filmes/Swish. Serve de referência para conferir a contagem.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
 private fun ShotDot(made: Boolean) {
     Box(
         Modifier
@@ -158,6 +172,7 @@ private fun SummaryPreview() {
             counter = ShotCounter(List(24) { it % 3 != 0 }),
             elapsedSeconds = 410,
             previous = sampleSessions().first(),
+            videoSaved = true,
             onDiscard = {},
             onSave = {},
         )

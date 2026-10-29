@@ -1,5 +1,8 @@
 package com.elias.swish.ui.screens
 
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.video.Recorder
+import androidx.camera.video.VideoCapture
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,20 +37,34 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.elias.swish.R
+import com.elias.swish.detection.Box as RimBox
+import com.elias.swish.detection.FrameResult
+import com.elias.swish.detection.ModelStatus
 import com.elias.swish.training.ShotCounter
+import com.elias.swish.ui.camera.DetectionOverlay
 import com.elias.swish.ui.components.CameraArea
+import com.elias.swish.ui.components.DetectionStatusChip
 import com.elias.swish.ui.components.OverlayChip
 import com.elias.swish.ui.components.PrimaryButton
 import com.elias.swish.ui.format.formatElapsed
 import com.elias.swish.ui.theme.SwishTheme
 import com.elias.swish.ui.theme.TextPrimary
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 @Composable
 fun RecordingScreen(
     counter: ShotCounter,
     elapsedSeconds: Int,
     paused: Boolean,
+    analyzer: ImageAnalysis.Analyzer?,
+    videoCapture: VideoCapture<Recorder>?,
+    onCameraReady: () -> Unit,
+    frames: StateFlow<FrameResult?>,
+    modelStatus: ModelStatus,
+    rim: RimBox?,
     onShot: (made: Boolean) -> Unit,
+    onUndo: () -> Unit,
     onTogglePause: () -> Unit,
     onFinish: () -> Unit,
     modifier: Modifier = Modifier,
@@ -61,7 +78,14 @@ fun RecordingScreen(
     }
 
     Column(modifier.fillMaxSize()) {
-        CameraArea(height = 400.dp, cameraOn = cameraOn) {
+        CameraArea(
+            height = 400.dp,
+            cameraOn = cameraOn,
+            analyzer = analyzer,
+            videoCapture = videoCapture,
+            onBound = onCameraReady,
+        ) {
+            if (cameraOn) DetectionOverlay(frames, rim)
             // Cronômetro com a bolinha vermelha (cinza quando pausado).
             OverlayChip(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -79,6 +103,13 @@ fun RecordingScreen(
             counter.last?.let { made ->
                 LastShotBadge(made, Modifier.align(Alignment.TopEnd).padding(16.dp))
             }
+            DetectionStatusChip(
+                modelStatus,
+                frames,
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(16.dp),
+            )
             if (paused) {
                 Box(
                     Modifier
@@ -102,7 +133,7 @@ fun RecordingScreen(
                 BigCounter("${counter.made}", "Acertos", Modifier.weight(1f), MaterialTheme.colorScheme.primary)
                 BigCounter("${counter.pct}%", "Aproveit.", Modifier.weight(1f))
             }
-            SimulationPanel(onShot)
+            ManualPanel(onShot, onUndo, canUndo = counter.attempts > 0)
             Spacer(Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FilledIconButton(
@@ -162,9 +193,12 @@ private fun BigCounter(
     }
 }
 
-/** Botões que fazem o papel do detector. Saem quando a contagem automática funcionar. */
+/**
+ * Correção manual: soma um arremesso que a detecção perdeu ou desfaz um contado errado.
+ * Sem modelo, é a única forma de contar.
+ */
 @Composable
-private fun SimulationPanel(onShot: (made: Boolean) -> Unit) {
+private fun ManualPanel(onShot: (made: Boolean) -> Unit, onUndo: () -> Unit, canUndo: Boolean) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -173,23 +207,25 @@ private fun SimulationPanel(onShot: (made: Boolean) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            "Simular detecção (provisório)",
+            "Correção manual",
             modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SimButton("+ Cesta", MaterialTheme.colorScheme.primary, Modifier.weight(1f)) { onShot(true) }
-            SimButton("+ Errou", MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f)) { onShot(false) }
+            ManualButton("+ Cesta", MaterialTheme.colorScheme.primary, Modifier.weight(1f)) { onShot(true) }
+            ManualButton("+ Errou", MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f)) { onShot(false) }
+            ManualButton("Desfazer", MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f), enabled = canUndo, onClick = onUndo)
         }
     }
 }
 
 @Composable
-private fun SimButton(text: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun ManualButton(text: String, color: Color, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.height(44.dp),
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, color),
@@ -206,7 +242,14 @@ private fun RecordingPreview() {
             counter = ShotCounter(listOf(true, false, true, true)),
             elapsedSeconds = 125,
             paused = false,
+            analyzer = null,
+            videoCapture = null,
+            onCameraReady = {},
+            frames = MutableStateFlow(null),
+            modelStatus = ModelStatus.MISSING,
+            rim = null,
             onShot = {},
+            onUndo = {},
             onTogglePause = {},
             onFinish = {},
             cameraOn = false,

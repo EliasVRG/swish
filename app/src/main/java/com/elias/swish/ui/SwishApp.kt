@@ -33,6 +33,7 @@ fun SwishApp(vm: SwishViewModel = viewModel()) {
     val camera = rememberCameraPermission()
     // Lista do banco; o collect só fica ativo enquanto o app está visível.
     val sessions by vm.sessions.collectAsStateWithLifecycle()
+    val modelStatus by vm.detection.status.collectAsStateWithLifecycle()
 
     // Botão/gesto de voltar do Android. No Início fica desligado e o Android fecha o app.
     BackHandler(enabled = screen != Screen.Home) {
@@ -61,6 +62,14 @@ fun SwishApp(vm: SwishViewModel = viewModel()) {
             Screen.Setup -> SetupScreen(
                 cameraGranted = camera.granted,
                 onRequestCamera = camera.request,
+                analyzer = vm.detection.analyzer,
+                frames = vm.detection.frames,
+                modelStatus = modelStatus,
+                rim = vm.rim,
+                onRimMarked = vm::markRim,
+                onClearRim = vm::clearRim,
+                recordVideo = vm.recordVideo,
+                onRecordVideoChange = vm::updateRecordVideo,
                 onBack = { screen = Screen.Home },
                 onStartRecording = {
                     vm.startTraining()
@@ -72,7 +81,14 @@ fun SwishApp(vm: SwishViewModel = viewModel()) {
                 counter = vm.counter,
                 elapsedSeconds = vm.elapsedSeconds,
                 paused = vm.paused,
+                analyzer = vm.detection.analyzer,
+                videoCapture = if (vm.recordVideo) vm.videoCapture else null,
+                onCameraReady = vm::onRecordingCameraReady,
+                frames = vm.detection.frames,
+                modelStatus = modelStatus,
+                rim = vm.rim,
                 onShot = vm::recordShot,
+                onUndo = vm::undoShot,
                 onTogglePause = vm::togglePause,
                 onFinish = {
                     vm.finishTraining()
@@ -84,6 +100,7 @@ fun SwishApp(vm: SwishViewModel = viewModel()) {
                 counter = vm.counter,
                 elapsedSeconds = vm.elapsedSeconds,
                 previous = sessions.firstOrNull(),
+                videoSaved = vm.videoSaved,
                 onDiscard = {
                     vm.discardTraining()
                     screen = Screen.Home
