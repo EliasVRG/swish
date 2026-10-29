@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.elias.swish.R
 import com.elias.swish.ui.camera.rememberCameraPermission
+import com.elias.swish.ui.lifting.LiftingViewModel
 import com.elias.swish.ui.lifting.WorkoutListScreen
 import com.elias.swish.ui.screens.HistoryScreen
 import com.elias.swish.ui.screens.HomeScreen
@@ -28,13 +29,18 @@ import com.elias.swish.ui.screens.SetupScreen
 import com.elias.swish.ui.screens.SummaryScreen
 
 @Composable
-fun SwishApp(vm: SwishViewModel = viewModel()) {
+fun SwishApp(
+    vm: SwishViewModel = viewModel(),
+    lifting: LiftingViewModel = viewModel(),
+) {
     // rememberSaveable mantém a tela atual quando o celular gira ou o app volta do fundo.
     var screen by rememberSaveable { mutableStateOf(Screen.Home) }
     val camera = rememberCameraPermission()
     // Lista do banco; o collect só fica ativo enquanto o app está visível.
     val sessions by vm.sessions.collectAsStateWithLifecycle()
     val modelStatus by vm.detection.status.collectAsStateWithLifecycle()
+    val workouts by lifting.workouts.collectAsStateWithLifecycle()
+    val workoutLogs by lifting.logs.collectAsStateWithLifecycle()
 
     // Botão/gesto de voltar do Android. No Início fica desligado e o Android fecha o app.
     BackHandler(enabled = screen != Screen.Home) {
@@ -117,7 +123,14 @@ fun SwishApp(vm: SwishViewModel = viewModel()) {
                 },
                 modifier = modifier,
             )
-            Screen.Workouts -> WorkoutListScreen(modifier)
+            Screen.Workouts -> WorkoutListScreen(
+                workouts = workouts,
+                logs = workoutLogs,
+                onStart = { /* a tela do treino em andamento entra na parte 4 */ },
+                onImport = lifting::importWorkout,
+                onDelete = lifting::deleteWorkout,
+                modifier = modifier,
+            )
         }
     }
 }
