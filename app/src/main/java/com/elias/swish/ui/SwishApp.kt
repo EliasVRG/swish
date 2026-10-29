@@ -10,6 +10,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,6 +23,7 @@ import com.elias.swish.R
 import com.elias.swish.ui.camera.rememberCameraPermission
 import com.elias.swish.ui.lifting.LiftingViewModel
 import com.elias.swish.ui.lifting.WorkoutListScreen
+import com.elias.swish.ui.lifting.WorkoutRunScreen
 import com.elias.swish.ui.screens.HistoryScreen
 import com.elias.swish.ui.screens.HomeScreen
 import com.elias.swish.ui.screens.RecordingScreen
@@ -126,11 +128,42 @@ fun SwishApp(
             Screen.Workouts -> WorkoutListScreen(
                 workouts = workouts,
                 logs = workoutLogs,
-                onStart = { /* a tela do treino em andamento entra na parte 4 */ },
+                onStart = {
+                    lifting.startWorkout(it)
+                    screen = Screen.WorkoutInProgress
+                },
                 onImport = lifting::importWorkout,
                 onDelete = lifting::deleteWorkout,
                 modifier = modifier,
             )
+            Screen.WorkoutInProgress -> {
+                val run = lifting.run
+                if (run == null) {
+                    // O Android fechou o app no meio do treino e a tela voltou sem ele: volta para a lista.
+                    LaunchedEffect(Unit) { screen = Screen.Workouts }
+                } else {
+                    WorkoutRunScreen(
+                        run = run,
+                        countdown = lifting.countdown,
+                        now = lifting.now,
+                        onEdit = lifting::edit,
+                        onToggleSet = lifting::toggleSet,
+                        onStartTimedSet = lifting::startTimedSet,
+                        onAdjustRest = lifting::adjustRest,
+                        onDismissCountdown = lifting::dismissCountdown,
+                        onStopHold = lifting::stopHold,
+                        onFinish = {
+                            lifting.finishWorkout() // o resumo entra na parte 5
+                            screen = Screen.Workouts
+                        },
+                        onLeave = {
+                            lifting.leaveWorkout()
+                            screen = Screen.Workouts
+                        },
+                        modifier = modifier,
+                    )
+                }
+            }
         }
     }
 }
