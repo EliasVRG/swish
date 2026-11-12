@@ -41,8 +41,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.elias.swish.R
@@ -396,49 +394,6 @@ private fun SetRow(
             highlighted = isNext,
             onClick = if (timedToStart) onPlay else onCheck,
         )
-    }
-}
-
-@Composable
-private fun Stepper(
-    label: String,
-    value: String,
-    enabled: Boolean,
-    onMinus: () -> Unit,
-    onPlus: () -> Unit,
-    onTapValue: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            StepButton("−", "Menos", enabled, onMinus)
-            Text(
-                value,
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable(enabled = enabled, onClick = onTapValue),
-                style = MaterialTheme.typography.titleLarge,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Clip,
-            )
-            StepButton("+", "Mais", enabled, onPlus)
-        }
-    }
-}
-
-@Composable
-private fun StepButton(symbol: String, description: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(34.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(enabled = enabled, onClickLabel = description, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(symbol, style = MaterialTheme.typography.titleLarge)
     }
 }
 

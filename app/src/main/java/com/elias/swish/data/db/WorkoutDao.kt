@@ -21,10 +21,17 @@ interface WorkoutDao {
     @Query("DELETE FROM workouts WHERE id = :id")
     suspend fun deleteWorkout(id: Long)
 
+    /** Grava um plano editado. A data de importação fica a mesma, então ele não muda de lugar na lista. */
+    @Query("UPDATE workouts SET name = :name, json = :json WHERE id = :id")
+    suspend fun updateWorkout(id: Long, name: String, json: String)
+
     /** Treinos feitos, o mais recente primeiro. */
     @Query("SELECT * FROM workout_logs ORDER BY performedAt DESC, id DESC")
     fun observeLogs(): Flow<List<WorkoutLog>>
 
     @Insert
     suspend fun insertLog(log: WorkoutLog): Long
+
+    @Query("DELETE FROM workout_logs WHERE id = :id")
+    suspend fun deleteLog(id: Long)
 }

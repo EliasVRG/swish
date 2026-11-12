@@ -22,6 +22,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.elias.swish.R
 import com.elias.swish.ui.camera.rememberCameraPermission
 import com.elias.swish.ui.lifting.LiftingViewModel
+import com.elias.swish.ui.lifting.WorkoutEditScreen
 import com.elias.swish.ui.lifting.WorkoutListScreen
 import com.elias.swish.ui.lifting.WorkoutRunScreen
 import com.elias.swish.ui.lifting.WorkoutSummaryScreen
@@ -140,7 +141,12 @@ fun SwishApp(
                     screen = Screen.WorkoutSummary
                 },
                 onImport = lifting::importWorkout,
+                onEdit = {
+                    lifting.startEdit(it)
+                    screen = Screen.WorkoutEdit
+                },
                 onDelete = lifting::deleteWorkout,
+                onDeleteDone = lifting::deleteLog,
                 modifier = modifier,
             )
             Screen.WorkoutInProgress -> {
@@ -168,6 +174,27 @@ fun SwishApp(
                         },
                         onLeave = {
                             lifting.leaveWorkout()
+                            screen = Screen.Workouts
+                        },
+                        modifier = modifier,
+                    )
+                }
+            }
+            Screen.WorkoutEdit -> {
+                val edit = lifting.edit
+                if (edit == null) {
+                    LaunchedEffect(Unit) { screen = Screen.Workouts }
+                } else {
+                    WorkoutEditScreen(
+                        edit = edit,
+                        onChange = lifting::changeDraft,
+                        onSave = {
+                            if (lifting.saveEdit()) {
+                                screen = Screen.Workouts
+                            }
+                        },
+                        onCancel = {
+                            lifting.cancelEdit()
                             screen = Screen.Workouts
                         },
                         modifier = modifier,

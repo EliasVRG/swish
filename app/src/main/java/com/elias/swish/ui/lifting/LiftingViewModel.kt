@@ -22,6 +22,8 @@ import com.elias.swish.lifting.Workout
 import com.elias.swish.lifting.WorkoutJson
 import com.elias.swish.lifting.WorkoutParseResult
 import com.elias.swish.lifting.WorkoutRun
+import com.elias.swish.lifting.problem
+import com.elias.swish.lifting.tidied
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -36,6 +38,11 @@ import java.time.LocalDateTime
 
 /** Um treino guardado no banco, já lido do JSON. [id] é a linha no banco. */
 data class StoredWorkout(val id: Long, val workout: Workout)
+
+/** Um plano sendo editado: como estava ([original]), como está ([draft]) e o erro que impede salvar. */
+data class WorkoutEdit(val id: Long, val original: Workout, val draft: Workout, val error: String? = null) {
+    val changed: Boolean get() = draft != original
+}
 
 /** O "Como fazer" aberto: o exercício, o termo buscado e o resultado (null enquanto busca). */
 data class HowToState(val exerciseName: String, val term: String, val result: HowToResult? = null)
@@ -85,6 +92,41 @@ class LiftingViewModel(application: Application) : AndroidViewModel(application)
 
     fun deleteWorkout(id: Long) {
         viewModelScope.launch { dao.deleteWorkout(id) }
+    }
+
+    fun deleteLog(id: Long) {
+        viewModelScope.launch { dao.deleteLog(id) }
+    }
+
+    // ---------- Edição de um plano ----------
+
+    var edit by mutableStateOf<WorkoutEdit?>(null)
+        private set
+
+    fun startEdit(stored: StoredWorkout) {
+        edit = WorkoutEdit(stored.id, stored.workout, stored.workout)
+    }
+
+    /** Cada mexida na tela de edição passa por aqui; o erro some até a próxima tentativa de salvar. */
+    fun changeDraft(change: (Workout) -> Workout) {
+        edit = edit?.let { it.copy(draft = change(it.draft), error = null) }
+    }
+
+    /** Salva se estiver tudo certo e devolve true; senão mostra o problema na tela e devolve false. */
+    fun saveEdit(): Boolean {
+        val current = edit ?: return false
+        val workout = current.draft.tidied()
+        workout.problem()?.let {
+            edit = current.copy(error = it)
+            return false
+        }
+        viewModelScope.launch { dao.updateWorkout(current.id, workout.name, WorkoutJson.encode(workout)) }
+        edit = null
+        return true
+    }
+
+    fun cancelEdit() {
+        edit = null
     }
 
     // ---------- Treino em andamento ----------
