@@ -26,9 +26,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +43,8 @@ import com.elias.swish.R
 import com.elias.swish.detection.Box as RimBox
 import com.elias.swish.detection.FrameResult
 import com.elias.swish.detection.ModelStatus
+import com.elias.swish.remote.ShotCommand
+import com.elias.swish.remote.ShotRemote
 import com.elias.swish.training.ShotCounter
 import com.elias.swish.ui.camera.DetectionOverlay
 import com.elias.swish.ui.components.CameraArea
@@ -75,6 +80,23 @@ fun RecordingScreen(
     DisposableEffect(view) {
         view.keepScreenOn = true
         onDispose { view.keepScreenOn = false }
+    }
+
+    // Marcar sem tocar na tela: botões de volume, controle Bluetooth de selfie ou fone.
+    val context = LocalContext.current
+    val currentPaused by rememberUpdatedState(paused)
+    val currentAttempts by rememberUpdatedState(counter.attempts)
+    val currentOnShot by rememberUpdatedState(onShot)
+    val currentOnUndo by rememberUpdatedState(onUndo)
+    DisposableEffect(context) {
+        ShotRemote.attach(context) { command ->
+            when (command) {
+                ShotCommand.UNDO -> (currentAttempts > 0).also { if (it) currentOnUndo() }
+                // Pausado não conta (igual aos botões da tela); sem bipe para não enganar.
+                else -> (!currentPaused).also { if (it) currentOnShot(command == ShotCommand.MADE) }
+            }
+        }
+        onDispose { ShotRemote.detach() }
     }
 
     Column(modifier.fillMaxSize()) {
@@ -208,6 +230,13 @@ private fun ManualPanel(onShot: (made: Boolean) -> Unit, onUndo: () -> Unit, can
     ) {
         Text(
             "Correção manual",
+            modifier = Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            "Sem tocar: Volume + cesta · Volume − errou · segurar desfaz",
             modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

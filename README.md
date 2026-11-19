@@ -24,6 +24,10 @@ exercícios na [wger](https://wger.de).
 - **Contagem automática:** detecta a bola com um modelo YOLO rodando no celular e decide
   se o arremesso foi cesta pela trajetória em relação ao aro.
 - **Correção manual:** botões "+ Cesta", "+ Errou" e "Desfazer" durante o treino.
+- **Marcar sem tocar na tela** (mão suja de quadra): Volume + = cesta, Volume − = errou,
+  segurar qualquer um = desfazer. Um controle Bluetooth de selfie manda essas mesmas teclas,
+  então funciona de longe. Fone Bluetooth também serve: 1 toque = cesta, 2 toques = errou,
+  3 toques = desfazer (depende do fone). Cada comando toca um bipe diferente.
 - **Marcação do aro:** na tela de preparo, você arrasta o dedo em volta do aro, e o app
   lembra a marcação para o próximo treino.
 - **Vídeo de referência:** opção de gravar o treino em Full HD na galeria
@@ -271,6 +275,7 @@ Os testes cobrem a lógica que não depende do Android:
   bola que bate no aro e cai dentro, bola escondida pela rede, dois arremessos seguidos e
   bola perto da câmera.
 - **Contador:** porcentagem, maior sequência e desfazer.
+- **Botões físicos:** toque e "segurar" do volume, botões de fone.
 - **Coordenadas:** sobreposição de caixas, região de análise e conversão entre imagem e tela.
 - **JSON dos treinos:** leitura do formato, mensagens de erro, ida e volta da exportação e volume.
 - **Treino em andamento:** ajustes das séries, marcar e desmarcar, descanso ±15 s, isometria.
