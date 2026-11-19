@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -20,6 +21,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.elias.swish.R
+import com.elias.swish.schedule.Activity
+import com.elias.swish.schedule.Kind
+import com.elias.swish.schedule.Schedule
+import com.elias.swish.schedule.ScheduledWorkout
+import com.elias.swish.ui.agenda.AgendaScreen
 import com.elias.swish.ui.camera.rememberCameraPermission
 import com.elias.swish.ui.lifting.LiftingViewModel
 import com.elias.swish.ui.lifting.WorkoutEditScreen
@@ -31,6 +37,7 @@ import com.elias.swish.ui.screens.HomeScreen
 import com.elias.swish.ui.screens.RecordingScreen
 import com.elias.swish.ui.screens.SetupScreen
 import com.elias.swish.ui.screens.SummaryScreen
+import java.time.LocalDate
 
 @Composable
 fun SwishApp(
@@ -72,7 +79,9 @@ fun SwishApp(
                 sessions,
                 onStartTraining = { screen = Screen.Setup },
                 onOpenHistory = { screen = Screen.History },
-                modifier,
+                shotDays = vm.shotDays,
+                onToggleShotDay = vm::toggleShotDay,
+                modifier = modifier,
             )
             Screen.History -> HistoryScreen(sessions, onBack = { screen = Screen.Home }, modifier)
             Screen.Setup -> SetupScreen(
@@ -201,6 +210,38 @@ fun SwishApp(
                     )
                 }
             }
+            Screen.Agenda -> {
+                val schedule = remember(workouts, vm.shotDays) {
+                    Schedule(workouts.map { ScheduledWorkout(it.workout.name, it.workout.order, it.workout.days) }, vm.shotDays)
+                }
+                val activities = remember(sessions, workoutLogs) {
+                    sessions.map { Activity(Kind.Shots, it.date) } +
+                        workoutLogs.mapNotNull { log ->
+                            log.workout.performedAt?.let { Activity(Kind.Lifting, it.toLocalDate(), log.workout.name, log.workout.order) }
+                        }
+                }
+                AgendaScreen(
+                    schedule = schedule,
+                    activities = activities,
+                    today = LocalDate.now(),
+                    onStart = { planned ->
+                        if (planned.kind == Kind.Shots) {
+                            screen = Screen.Setup
+                        } else {
+                            // O treino marcado no dia, pela ordem ou pelo nome. Se sumiu, abre a lista.
+                            val stored = workouts.firstOrNull { it.workout.order != null && it.workout.order == planned.order }
+                                ?: workouts.firstOrNull { it.workout.name == planned.name }
+                            if (stored != null) {
+                                lifting.startWorkout(stored)
+                                screen = Screen.WorkoutInProgress
+                            } else {
+                                screen = Screen.Workouts
+                            }
+                        }
+                    },
+                    modifier = modifier,
+                )
+            }
             Screen.WorkoutSummary -> {
                 val done = lifting.summary
                 if (done == null) {
@@ -243,6 +284,13 @@ private fun BottomBar(current: Tab, onSelect: (Tab) -> Unit) {
             onClick = { onSelect(Tab.Lifting) },
             icon = { Icon(painterResource(R.drawable.ic_dumbbell), contentDescription = null) },
             label = { Text("Musculação") },
+            colors = colors,
+        )
+        NavigationBarItem(
+            selected = current == Tab.Agenda,
+            onClick = { onSelect(Tab.Agenda) },
+            icon = { Icon(painterResource(R.drawable.ic_calendar), contentDescription = null) },
+            label = { Text("Agenda") },
             colors = colors,
         )
     }

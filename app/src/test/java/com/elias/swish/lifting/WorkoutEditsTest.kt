@@ -84,3 +84,28 @@ class WorkoutEditsTest {
         assertEquals(edited, back)
     }
 }
+
+class WorkoutOrderTest {
+    private fun w(order: String?) = Workout(order ?: "sem", listOf(Exercise("X", ExerciseType.Reps, listOf(WorkoutSet(SetValues(1))))), order = order)
+
+    @Test
+    fun ordenaPelaLetraESemOrdemNoFim() {
+        val sorted = listOf(w(null), w("C"), w("10"), w("A"), w("2"), w("B")).sortedWith(Workout.BY_ORDER)
+        assertEquals(listOf("2", "A", "B", "C", "10", null), sorted.map { it.order })
+    }
+
+    @Test
+    fun ordemNoJson() {
+        val ok = WorkoutJson.parse("""{"nome":"X","ordem":" b ","exercicios":[{"nome":"S","series":[{"reps":5}]}]}""")
+        assertEquals("B", (ok as WorkoutParseResult.Ok).workout.order)
+        assertTrue(WorkoutJson.encode(ok.workout).contains("\"ordem\": \"B\""))
+        val long = WorkoutJson.parse("""{"nome":"X","ordem":"Treino A","exercicios":[{"nome":"S","series":[{"reps":5}]}]}""")
+        assertEquals("A \"ordem\" precisa ser curta, como \"A\" ou \"B\".", (long as WorkoutParseResult.Error).message)
+    }
+
+    @Test
+    fun ordemNaEdicao() {
+        assertEquals("C", w(null).withOrder(" c ").order)
+        assertNull(w("A").withOrder("  ").order)
+    }
+}

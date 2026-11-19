@@ -14,6 +14,8 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import com.elias.swish.schedule.Weekdays
+import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -72,6 +74,10 @@ object WorkoutJson {
         val root = buildJsonObject {
             put("formato", FORMAT)
             put("nome", workout.name)
+            workout.order?.let { put("ordem", it) }
+            if (workout.days.isNotEmpty()) {
+                putJsonArray("dias") { Weekdays.ORDER.filter { it in workout.days }.forEach { add(JsonPrimitive(Weekdays.code(it))) } }
+            }
             put("descanso_padrao_s", workout.defaultRestSeconds)
             workout.performedAt?.let { put("executado_em", it.format(performedAtFormat)) }
             workout.durationMinutes?.let { put("duracao_min", it) }
@@ -136,9 +142,26 @@ object WorkoutJson {
             name = name,
             exercises = exercises.mapIndexed { i, e -> readExercise(i, e, keepDone) },
             defaultRestSeconds = defaultRest,
+            days = readDays(root["dias"]),
+            order = root["ordem"].text()?.uppercase()?.also {
+                if (it.length > MAX_ORDER_LENGTH) invalid("A \"ordem\" precisa ser curta, como \"A\" ou \"B\".")
+            },
             performedAt = if (keepDone) root["executado_em"].text()?.let(::parseDateTime) else null,
             durationMinutes = if (keepDone) root["duracao_min"].number()?.toInt() else null,
         )
+    }
+
+    /** "dias": ["seg", "qui"]. Também aceita "Segunda", "sábado"... e um texto só ("seg"). */
+    private fun readDays(element: JsonElement?): Set<DayOfWeek> {
+        val items = when (element) {
+            null, is JsonNull -> return emptySet()
+            is JsonArray -> element.toList()
+            else -> listOf(element)
+        }
+        return items.map { item ->
+            val text = item.text() ?: invalid("Os \"dias\" do treino precisam ser textos, como [\"seg\", \"qui\"].")
+            Weekdays.parse(text) ?: invalid("O dia \"$text\" não existe. Use seg, ter, qua, qui, sex, sab ou dom.")
+        }.toSet()
     }
 
     private fun readExercise(index: Int, element: JsonElement, keepDone: Boolean): Exercise {
