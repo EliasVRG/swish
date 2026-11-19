@@ -24,7 +24,11 @@ enum class Screen(val parent: Screen?, val tab: Tab) {
     // Aba Musculação. Voltar daqui leva ao início do Arremesso, como nos apps com abas do Android.
     Workouts(parent = Home, tab = Tab.Lifting),
     // O voltar daqui é tratado pela própria tela, que pergunta antes de sair do treino.
-    WorkoutInProgress(parent = Workouts, tab = Tab.Lifting);
+    WorkoutInProgress(parent = Workouts, tab = Tab.Lifting),
+    // Resumo de um treino feito: o que acabou de terminar ou um aberto em Feitos.
+    WorkoutSummary(parent = Workouts, tab = Tab.Lifting),
+    // Edição de um plano. O voltar é tratado pela tela, que pergunta antes de descartar.
+    WorkoutEdit(parent = Workouts, tab = Tab.Lifting);
 
     /** As telas de lista mostram a barra inferior; as telas de treino ocupam a tela toda. */
     val showsBottomBar: Boolean get() = this == Home || this == History || this == Workouts

@@ -22,8 +22,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.elias.swish.R
 import com.elias.swish.ui.camera.rememberCameraPermission
 import com.elias.swish.ui.lifting.LiftingViewModel
+import com.elias.swish.ui.lifting.WorkoutEditScreen
 import com.elias.swish.ui.lifting.WorkoutListScreen
 import com.elias.swish.ui.lifting.WorkoutRunScreen
+import com.elias.swish.ui.lifting.WorkoutSummaryScreen
 import com.elias.swish.ui.screens.HistoryScreen
 import com.elias.swish.ui.screens.HomeScreen
 import com.elias.swish.ui.screens.RecordingScreen
@@ -128,12 +130,23 @@ fun SwishApp(
             Screen.Workouts -> WorkoutListScreen(
                 workouts = workouts,
                 logs = workoutLogs,
+                showingDone = lifting.listShowsDone,
+                onShowingDoneChange = { lifting.listShowsDone = it },
                 onStart = {
                     lifting.startWorkout(it)
                     screen = Screen.WorkoutInProgress
                 },
+                onOpenDone = {
+                    lifting.openSummary(it)
+                    screen = Screen.WorkoutSummary
+                },
                 onImport = lifting::importWorkout,
+                onEdit = {
+                    lifting.startEdit(it)
+                    screen = Screen.WorkoutEdit
+                },
                 onDelete = lifting::deleteWorkout,
+                onDeleteDone = lifting::deleteLog,
                 modifier = modifier,
             )
             Screen.WorkoutInProgress -> {
@@ -152,12 +165,52 @@ fun SwishApp(
                         onAdjustRest = lifting::adjustRest,
                         onDismissCountdown = lifting::dismissCountdown,
                         onStopHold = lifting::stopHold,
+                        howTo = lifting.howTo,
+                        onOpenHowTo = lifting::openHowTo,
+                        onCloseHowTo = lifting::closeHowTo,
                         onFinish = {
-                            lifting.finishWorkout() // o resumo entra na parte 5
-                            screen = Screen.Workouts
+                            lifting.finishWorkout()
+                            screen = Screen.WorkoutSummary
                         },
                         onLeave = {
                             lifting.leaveWorkout()
+                            screen = Screen.Workouts
+                        },
+                        modifier = modifier,
+                    )
+                }
+            }
+            Screen.WorkoutEdit -> {
+                val edit = lifting.edit
+                if (edit == null) {
+                    LaunchedEffect(Unit) { screen = Screen.Workouts }
+                } else {
+                    WorkoutEditScreen(
+                        edit = edit,
+                        onChange = lifting::changeDraft,
+                        onSave = {
+                            if (lifting.saveEdit()) {
+                                screen = Screen.Workouts
+                            }
+                        },
+                        onCancel = {
+                            lifting.cancelEdit()
+                            screen = Screen.Workouts
+                        },
+                        modifier = modifier,
+                    )
+                }
+            }
+            Screen.WorkoutSummary -> {
+                val done = lifting.summary
+                if (done == null) {
+                    LaunchedEffect(Unit) { screen = Screen.Workouts }
+                } else {
+                    WorkoutSummaryScreen(
+                        workout = done,
+                        onSaveJson = { uri, onDone -> lifting.saveJson(uri, done, onDone) },
+                        onBack = {
+                            lifting.closeSummary()
                             screen = Screen.Workouts
                         },
                         modifier = modifier,

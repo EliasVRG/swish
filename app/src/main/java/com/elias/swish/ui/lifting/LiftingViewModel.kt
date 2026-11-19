@@ -3,6 +3,7 @@ package com.elias.swish.ui.lifting
 import android.app.Application
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.net.Uri
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -10,14 +11,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.elias.swish.data.HowToResult
 import com.elias.swish.data.SavedWorkout
+import com.elias.swish.data.WgerRepository
 import com.elias.swish.data.WorkoutLog
 import com.elias.swish.data.db.SwishDatabase
 import com.elias.swish.lifting.Countdown
+import com.elias.swish.lifting.Exercise
 import com.elias.swish.lifting.Workout
 import com.elias.swish.lifting.WorkoutJson
 import com.elias.swish.lifting.WorkoutParseResult
 import com.elias.swish.lifting.WorkoutRun
+import com.elias.swish.lifting.problem
+import com.elias.swish.lifting.tidied
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -27,10 +33,19 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 
 /** Um treino guardado no banco, já lido do JSON. [id] é a linha no banco. */
 data class StoredWorkout(val id: Long, val workout: Workout)
+
+/** Um plano sendo editado: como estava ([original]), como está ([draft]) e o erro que impede salvar. */
+data class WorkoutEdit(val id: Long, val original: Workout, val draft: Workout, val error: String? = null) {
+    val changed: Boolean get() = draft != original
+}
+
+/** O "Como fazer" aberto: o exercício, o termo buscado e o resultado (null enquanto busca). */
+data class HowToState(val exerciseName: String, val term: String, val result: HowToResult? = null)
 
 /**
  * O estado da aba Musculação: os planos importados, os treinos feitos e o treino em andamento
@@ -40,6 +55,10 @@ data class StoredWorkout(val id: Long, val workout: Workout)
 class LiftingViewModel(application: Application) : AndroidViewModel(application) {
 
     private val dao = SwishDatabase.get(application).workoutDao()
+    private val wger = WgerRepository(application)
+
+    /** Se a lista abre em Feitos (depois de terminar um treino) ou em Treinos. Fica aqui para sobreviver à troca de tela. */
+    var listShowsDone by mutableStateOf(false)
 
     /** Planos importados, o mais novo primeiro. */
     val workouts: StateFlow<List<StoredWorkout>> = dao.observeWorkouts()
@@ -73,6 +92,41 @@ class LiftingViewModel(application: Application) : AndroidViewModel(application)
 
     fun deleteWorkout(id: Long) {
         viewModelScope.launch { dao.deleteWorkout(id) }
+    }
+
+    fun deleteLog(id: Long) {
+        viewModelScope.launch { dao.deleteLog(id) }
+    }
+
+    // ---------- Edição de um plano ----------
+
+    var edit by mutableStateOf<WorkoutEdit?>(null)
+        private set
+
+    fun startEdit(stored: StoredWorkout) {
+        edit = WorkoutEdit(stored.id, stored.workout, stored.workout)
+    }
+
+    /** Cada mexida na tela de edição passa por aqui; o erro some até a próxima tentativa de salvar. */
+    fun changeDraft(change: (Workout) -> Workout) {
+        edit = edit?.let { it.copy(draft = change(it.draft), error = null) }
+    }
+
+    /** Salva se estiver tudo certo e devolve true; senão mostra o problema na tela e devolve false. */
+    fun saveEdit(): Boolean {
+        val current = edit ?: return false
+        val workout = current.draft.tidied()
+        workout.problem()?.let {
+            edit = current.copy(error = it)
+            return false
+        }
+        viewModelScope.launch { dao.updateWorkout(current.id, workout.name, WorkoutJson.encode(workout)) }
+        edit = null
+        return true
+    }
+
+    fun cancelEdit() {
+        edit = null
     }
 
     // ---------- Treino em andamento ----------
@@ -144,26 +198,75 @@ class LiftingViewModel(application: Application) : AndroidViewModel(application)
         completeHold(hold, hold.heldSeconds(clock()))
     }
 
-    /**
-     * Termina o treino e guarda em Feitos, se pelo menos uma série foi feita.
-     * Devolve o treino feito (a tela de resumo usa na parte 5).
-     */
-    fun finishWorkout(): Workout? {
-        val current = run ?: return null
+    /** Termina o treino, guarda em Feitos (se pelo menos uma série foi feita) e abre o resumo. */
+    fun finishWorkout() {
+        val current = run ?: return
         val done = current.finish(LocalDateTime.now())
         if (done.doneSets > 0) {
             viewModelScope.launch {
                 dao.insertLog(WorkoutLog(name = done.name, performedAt = done.performedAt!!, json = WorkoutJson.encode(done)))
             }
+            listShowsDone = true
         }
         leaveWorkout()
-        return done
+        summary = done
     }
 
     /** Sai sem guardar. */
     fun leaveWorkout() {
         show(null)
         run = null
+    }
+
+    // ---------- Resumo e exportação ----------
+
+    /** O treino feito mostrado no resumo: o que acabou de terminar ou um aberto em Feitos. */
+    var summary by mutableStateOf<Workout?>(null)
+        private set
+
+    fun openSummary(done: Workout) {
+        summary = done
+    }
+
+    fun closeSummary() {
+        summary = null
+    }
+
+    /** Grava o JSON do treino feito no arquivo que você escolheu no seletor do Android. */
+    fun saveJson(uri: Uri, workout: Workout, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    getApplication<Application>().contentResolver.openOutputStream(uri)!!.use {
+                        it.write(WorkoutJson.encode(workout).toByteArray())
+                    }
+                }.isSuccess
+            }
+            onDone(ok)
+        }
+    }
+
+    // ---------- Como fazer (wger) ----------
+
+    var howTo by mutableStateOf<HowToState?>(null)
+        private set
+
+    private var howToJob: Job? = null
+
+    /** Busca pelo campo "busca" (nome em inglês); sem ele, tenta o nome do exercício. */
+    fun openHowTo(exercise: Exercise) {
+        val term = exercise.search ?: exercise.name
+        howTo = HowToState(exercise.name, term)
+        howToJob?.cancel()
+        howToJob = viewModelScope.launch {
+            val result = wger.howTo(term)
+            howTo = howTo?.takeIf { it.term == term }?.copy(result = result)
+        }
+    }
+
+    fun closeHowTo() {
+        howToJob?.cancel()
+        howTo = null
     }
 
     private fun startRest() {

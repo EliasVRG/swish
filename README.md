@@ -1,16 +1,23 @@
 # Swish
 
-App Android que filma o treino de arremesso de basquete, conta sozinho quantos arremessos e
-quantas cestas você fez e guarda as estatísticas de cada treino.
+App Android para treinar. Tem duas abas:
+
+- **Arremesso:** filma o treino de arremesso de basquete, conta sozinho quantos arremessos e
+  quantas cestas você fez e guarda as estatísticas de cada treino.
+- **Musculação:** roda treinos de academia montados no GPT e importados como JSON, com
+  séries, descanso automático e exercícios por tempo.
 
 Tudo roda no próprio celular: a detecção da bola, a contagem e o banco de dados. Não há
-servidor, conta ou custo mensal.
+servidor, conta ou custo mensal. A internet só é usada para buscar o "Como fazer" dos
+exercícios na [wger](https://wger.de).
 
 > **Status:** em desenvolvimento, para uso pessoal. As telas, a câmera, a gravação e o
 > histórico funcionam. A contagem automática está implementada, mas ainda não foi validada
 > em quadra. Até lá, os parâmetros dela são estimativas, e dá para corrigir a contagem na mão.
 
 ## Funcionalidades
+
+### Arremesso
 
 - **Treino ao vivo:** câmera no tripé, cronômetro e contadores grandes de arremessos,
   acertos e aproveitamento, com pausa.
@@ -25,6 +32,24 @@ servidor, conta ou custo mensal.
   erros, arremessos por minuto e uma bolinha por arremesso.
 - **Histórico:** gráfico de aproveitamento dos últimos treinos, totais e lista de treinos
   salvos.
+
+### Musculação
+
+- **Treinos importados:** você gera o treino no GPT e cola o JSON no app (veja
+  [Como colocar um treino de musculação](#como-colocar-um-treino-de-musculação)).
+- **Séries com reps e peso:** botões − e + (1 rep, 2,5 kg) ou toque no número para digitar.
+  Séries diferentes no mesmo exercício são permitidas (pirâmide).
+- **Descanso automático:** marcar a série começa o descanso em tela cheia, com −15 s, +15 s e
+  Pular descanso. Bipe no fim.
+- **Exercícios por tempo:** prancha e outras isometrias começam com 3 s de "Prepare-se" e
+  depois contam o "Segura!". Dá para parar antes e marcar o tempo que você segurou.
+- **Avanço manual:** o app nunca troca de exercício sozinho. Anterior, Pular/Próximo e um chip
+  por exercício para ir direto a qualquer um.
+- **Como fazer:** imagem, músculos, equipamento e passo a passo vindos da wger. Fica guardado
+  no celular depois da primeira vez.
+- **Resumo e exportação:** minutos, séries, volume (reps × peso) e o que foi feito em cada
+  exercício. Exporta o JSON com o que você fez, pelo compartilhar do Android ou num arquivo.
+- **Feitos:** lista dos treinos terminados; tocar abre o resumo.
 
 ## Como funciona
 
@@ -49,6 +74,91 @@ CameraX ──quadro──▶ FrameAnalyzer ──▶ YoloDetector (LiteRT)
 A explicação completa, com os parâmetros e as limitações, está em
 [`docs/deteccao-e-contagem.md`](docs/deteccao-e-contagem.md).
 
+## Como colocar um treino de musculação
+
+O app não tem editor de treino. Quem monta o treino é o GPT (ou outra IA), e o app importa o
+resultado. O caminho é este:
+
+1. No app, abra a aba **Musculação**, toque em **Importar JSON** e depois em **Copiar pedido
+   para o GPT**. Ou copie o pedido abaixo.
+2. No GPT, cole o pedido e escreva embaixo o que você quer. Por exemplo: "Treino A de peito,
+   ombro e tríceps, 4 exercícios, nível intermediário, cargas para quem faz supino com 40 kg".
+3. Copie a resposta inteira do GPT. Se ele escrever algo antes ou depois do JSON, ou puser o
+   JSON entre crases, tudo bem: o app pega só o trecho do primeiro `{` ao último `}`.
+4. Volte ao app, toque em **Colar** e depois em **Importar**. Se tiver algum erro, o app diz
+   onde, por exemplo `Exercício 2 ("Supino"), série 3: falta "reps".` Peça ao GPT para
+   corrigir, ou corrija no próprio campo.
+5. Para vários treinos (A, B, C), repita: um JSON por treino.
+
+Para apagar um treino da lista, segure o dedo nele.
+
+### O pedido para o GPT
+
+O mesmo texto está em `app/src/main/java/com/elias/swish/lifting/GptPrompt.kt`. Se mudar um,
+mude o outro.
+
+```text
+Monte meu treino e responda SÓ com um JSON neste formato, sem texto antes ou depois:
+
+{
+  "formato": "swish-treino/1",
+  "nome": "Treino A – ...",
+  "descanso_padrao_s": 90,
+  "exercicios": [
+    {
+      "nome": "nome do exercício em português",
+      "busca": "nome do exercício em inglês",
+      "tipo": "reps",
+      "descanso_s": 90,
+      "series": [ { "reps": 10, "peso_kg": 40 } ],
+      "obs": "dica curta (opcional)"
+    }
+  ]
+}
+
+Regras:
+- "tipo" é "reps" (repetições e peso) ou "tempo" (isometria, como prancha).
+- Para "tempo", cada série é { "tempo_s": 45 }.
+- Uma entrada em "series" para cada série. Séries com reps ou peso diferentes são permitidas.
+- "peso_kg": null quando for peso do corpo.
+- "busca" é o nome mais comum do exercício em inglês (ex.: "bench press").
+- Um treino por JSON. Se forem vários treinos (A, B, C), mande um JSON separado para cada.
+```
+
+### O formato `swish-treino/1`
+
+| Campo | Obrigatório | O que é |
+|---|---|---|
+| `nome` | sim | Nome do treino, como aparece na lista. |
+| `descanso_padrao_s` | não | Descanso entre séries, em segundos. Sem ele, 90. |
+| `exercicios` | sim | Lista com pelo menos um exercício. |
+| `exercicios[].nome` | sim | Nome do exercício, em português. |
+| `exercicios[].busca` | não | Nome em inglês, usado para achar o "Como fazer" na wger. |
+| `exercicios[].tipo` | não | `"reps"` ou `"tempo"`. Sem ele, o app deduz pela primeira série. |
+| `exercicios[].descanso_s` | não | Descanso só deste exercício. Ganha do padrão. |
+| `exercicios[].series` | sim | Uma entrada por série: `{ "reps": 10, "peso_kg": 40 }` ou `{ "tempo_s": 45 }`. |
+| `exercicios[].obs` | não | Dica curta, aparece embaixo do nome do exercício. |
+
+Detalhes:
+
+- `"peso_kg": null` (ou sem `peso_kg`) é peso do corpo. Essas séries não entram no volume.
+- Números como texto também valem: `"12"` e `"12,5"`.
+- Exemplo de exercício por tempo:
+  `{ "nome": "Prancha", "busca": "plank", "tipo": "tempo", "series": [ { "tempo_s": 45 }, { "tempo_s": 45 } ] }`
+
+### O que sai na exportação
+
+No resumo, **Compartilhar** e **Salvar arquivo** exportam o mesmo formato, com três campos a
+mais:
+
+- `executado_em`: data e hora de início, como `"2026-10-29T18:30"`;
+- `duracao_min`: duração em minutos;
+- `feito` em cada série: o que você fez de verdade (`{ "reps": 8, "peso_kg": 42.5 }` ou
+  `{ "tempo_s": 38 }`), ou `null` se a série foi pulada.
+
+Dá para mandar esse arquivo de volta para o GPT e pedir o próximo treino com base no que você
+fez. Também dá para importá-lo de novo no app: ele volta como plano, sem os campos acima.
+
 ## Tecnologias
 
 | Área | Escolha |
@@ -57,6 +167,8 @@ A explicação completa, com os parâmetros e as limitações, está em
 | Câmera e vídeo | CameraX (prévia, análise de quadros, gravação) |
 | Detecção | YOLO11n exportado para LiteRT (TensorFlow Lite), int8 |
 | Banco de dados | Room (SQLite), com KSP |
+| JSON dos treinos | kotlinx.serialization (só a leitura em árvore, sem o plugin) |
+| Como fazer | API pública da [wger](https://wger.de/api/v2/), sem chave |
 | Estado | ViewModel, StateFlow |
 | Testes | JUnit 4 |
 
@@ -107,17 +219,19 @@ Mais detalhes em [`tools/README.md`](tools/README.md).
 
 ```
 app/src/main/java/com/elias/swish/
-├── data/            Treino (entidade), números agregados, dados de exemplo
-│   └── db/          Banco Room: database, DAO e conversores
+├── data/            Treinos salvos (entidades), números agregados, cache da wger
+│   └── db/          Banco Room: database, DAOs, migração e conversores
 ├── detection/       Detector YOLO (LiteRT), análise de quadros, caixas e região de análise
+├── lifting/         Musculação: modelo do treino, JSON, treino em andamento, cronômetros, wger
 ├── training/        Contador de arremessos e a regra de contagem (ShotTracker)
 └── ui/
     ├── camera/      Prévia da câmera, permissão, desenho das detecções
     ├── components/  Peças reutilizáveis: cartões, botões, área da câmera
-    ├── format/      Formatação de datas e tempo
-    ├── screens/     Início, Histórico, Preparar câmera, Gravando, Resumo
+    ├── format/      Formatação de datas, tempo e números
+    ├── lifting/     Telas da Musculação: lista, importar, treino, descanso, resumo, como fazer
+    ├── screens/     Arremesso: Início, Histórico, Preparar câmera, Gravando, Resumo
     └── theme/       Cores e tipografia
-app/src/test/        Testes da regra de contagem, do contador e das conversões de coordenadas
+app/src/test/        Testes da lógica (contagem, JSON dos treinos, séries, cronômetros, wger)
 docs/                Documentação técnica
 tools/               Script para exportar o modelo
 ```
@@ -131,6 +245,9 @@ Os testes cobrem a lógica que não depende do Android:
   bola perto da câmera.
 - **Contador:** porcentagem, maior sequência e desfazer.
 - **Coordenadas:** sobreposição de caixas, região de análise e conversão entre imagem e tela.
+- **JSON dos treinos:** leitura do formato, mensagens de erro, ida e volta da exportação e volume.
+- **Treino em andamento:** ajustes das séries, marcar e desmarcar, descanso ±15 s, isometria.
+- **wger:** escolha do exercício certo na busca, português antes de inglês, limpeza do HTML.
 
 ## Próximos passos
 
@@ -138,6 +255,7 @@ Os testes cobrem a lógica que não depende do Android:
 - [ ] Ajustar os parâmetros da regra de contagem (`TrackerConfig`) com esse vídeo.
 - [ ] Treinar um modelo próprio com bola, aro e tabela, para não precisar marcar o aro.
 - [ ] Posição de cada arremesso na quadra e aproveitamento por zona.
+- [ ] Musculação: gráfico de carga por exercício ao longo das semanas.
 
 ## Licença
 

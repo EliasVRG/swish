@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Bola de basquete laranja, a frente do ícone do app.
+    O ícone adaptativo tem 108 dp, mas o Android corta as bordas com a máscara do launcher
+    (círculo, quadrado arredondado...). Só o círculo central de 66 dp sempre aparece,
+    então a bola (raio 26) fica toda dentro dele.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M28,54 A26,26 0 1,0 80,54 A26,26 0 1,0 28,54 Z"
+        android:fillColor="#FFFF7A1A" />
+    <!-- Gomos da bola, na cor do fundo. -->
+    <path
+        android:pathData="M28,54 H80 M54,28 V80 M35.6,35.6 C44.2,44.2 44.2,63.8 35.6,72.4 M72.4,35.6 C63.8,44.2 63.8,63.8 72.4,72.4"
+        android:strokeWidth="2.6"
+        android:strokeColor="#FF0E0F11"
+        android:strokeLineCap="round" />
+</vector>

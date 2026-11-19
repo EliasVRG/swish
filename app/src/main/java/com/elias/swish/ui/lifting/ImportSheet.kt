@@ -1,6 +1,5 @@
 package com.elias.swish.ui.lifting
 
-import android.content.ClipData
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,13 +16,11 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.elias.swish.lifting.GPT_PROMPT
@@ -31,19 +28,19 @@ import com.elias.swish.lifting.WorkoutParseResult
 import com.elias.swish.ui.components.PrimaryButton
 import com.elias.swish.ui.components.SecondaryButton
 import com.elias.swish.ui.components.SectionLabel
-import kotlinx.coroutines.launch
 
 /**
  * Folha que sobe de baixo para importar um treino: copiar o pedido para o GPT, colar o JSON
  * que ele devolver e importar. Se o JSON tiver erro, a mensagem aparece embaixo do campo.
  */
+// LocalClipboardManager é a API de área de transferência desta versão do Compose.
+// Nas versões mais novas ela vira LocalClipboard; se o Android Studio avisar, é só isso.
+@Suppress("DEPRECATION")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ImportSheet(onImport: (String) -> WorkoutParseResult, onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val clipboard = LocalClipboard.current
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
 
     var text by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
@@ -70,10 +67,8 @@ fun ImportSheet(onImport: (String) -> WorkoutParseResult, onDismiss: () -> Unit)
             )
             TextButton(
                 onClick = {
-                    scope.launch {
-                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Pedido para o GPT", GPT_PROMPT)))
-                        promptCopied = true
-                    }
+                    clipboard.setText(AnnotatedString(GPT_PROMPT))
+                    promptCopied = true
                 },
             ) {
                 Text(if (promptCopied) "Pedido copiado" else "Copiar pedido para o GPT")
@@ -96,16 +91,10 @@ fun ImportSheet(onImport: (String) -> WorkoutParseResult, onDismiss: () -> Unit)
                 SecondaryButton(
                     "Colar",
                     onClick = {
-                        scope.launch {
-                            val pasted = clipboard.getClipEntry()?.clipData
-                                ?.takeIf { it.itemCount > 0 }
-                                ?.getItemAt(0)
-                                ?.coerceToText(context)
-                                ?.toString()
-                            if (!pasted.isNullOrBlank()) {
-                                text = pasted
-                                error = null
-                            }
+                        val pasted = clipboard.getText()?.text
+                        if (!pasted.isNullOrBlank()) {
+                            text = pasted
+                            error = null
                         }
                     },
                     modifier = Modifier.weight(1f),

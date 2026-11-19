@@ -41,8 +41,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.elias.swish.R
@@ -80,6 +78,9 @@ fun WorkoutRunScreen(
     onAdjustRest: (Int) -> Unit,
     onDismissCountdown: () -> Unit,
     onStopHold: () -> Unit,
+    howTo: HowToState?,
+    onOpenHowTo: (Exercise) -> Unit,
+    onCloseHowTo: () -> Unit,
     onFinish: () -> Unit,
     onLeave: () -> Unit,
     modifier: Modifier = Modifier,
@@ -112,7 +113,7 @@ fun WorkoutRunScreen(
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                item { ExerciseHeader(run) }
+                item { ExerciseHeader(run, onHowTo = { onOpenHowTo(exercise) }) }
                 itemsIndexed(exercise.sets, key = { j, _ -> "${run.exerciseIndex}-$j" }) { j, set ->
                     SetRow(
                         number = j + 1,
@@ -151,6 +152,8 @@ fun WorkoutRunScreen(
             )
         }
     }
+
+    howTo?.let { HowToSheet(it, onDismiss = onCloseHowTo) }
 
     editing?.let { edit ->
         val current = run.draft(edit.set)
@@ -272,7 +275,7 @@ private fun ExerciseChips(run: WorkoutRun, onSelect: (Int) -> Unit) {
 }
 
 @Composable
-private fun ExerciseHeader(run: WorkoutRun) {
+private fun ExerciseHeader(run: WorkoutRun, onHowTo: () -> Unit) {
     val e = run.exercise
     Column(Modifier.padding(top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionLabel(
@@ -280,11 +283,18 @@ private fun ExerciseHeader(run: WorkoutRun) {
                 if (e.type == ExerciseType.Time) "por tempo" else "reps e peso",
         )
         Text(e.name, style = MaterialTheme.typography.headlineLarge)
-        Text(
-            "Descanso de ${run.workout.restFor(e)} s depois de cada série",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Descanso de ${run.workout.restFor(e)} s",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(onClick = onHowTo) {
+                Icon(painterResource(R.drawable.ic_tip), contentDescription = null, modifier = Modifier.size(18.dp))
+                Text("Como fazer", modifier = Modifier.padding(start = 6.dp))
+            }
+        }
         e.notes?.let {
             SwishCard(Modifier.fillMaxWidth(), radius = 14.dp, contentPadding = PaddingValues(14.dp)) {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = TextBody)
@@ -384,49 +394,6 @@ private fun SetRow(
             highlighted = isNext,
             onClick = if (timedToStart) onPlay else onCheck,
         )
-    }
-}
-
-@Composable
-private fun Stepper(
-    label: String,
-    value: String,
-    enabled: Boolean,
-    onMinus: () -> Unit,
-    onPlus: () -> Unit,
-    onTapValue: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            StepButton("−", "Menos", enabled, onMinus)
-            Text(
-                value,
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable(enabled = enabled, onClick = onTapValue),
-                style = MaterialTheme.typography.titleLarge,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Clip,
-            )
-            StepButton("+", "Mais", enabled, onPlus)
-        }
-    }
-}
-
-@Composable
-private fun StepButton(symbol: String, description: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(34.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(enabled = enabled, onClickLabel = description, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(symbol, style = MaterialTheme.typography.titleLarge)
     }
 }
 
@@ -546,6 +513,9 @@ private fun WorkoutRunPreview() {
             onAdjustRest = {},
             onDismissCountdown = {},
             onStopHold = {},
+            howTo = null,
+            onOpenHowTo = {},
+            onCloseHowTo = {},
             onFinish = {},
             onLeave = {},
         )
