@@ -2,11 +2,15 @@ package com.elias.swish.remote
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioTrack
 import android.media.ToneGenerator
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
+import android.util.Log
 import android.view.KeyEvent
 
 /**
@@ -36,6 +40,7 @@ object ShotRemote {
             setCallback(object : MediaSession.Callback() {
                 override fun onMediaButtonEvent(mediaButtonIntent: Intent): Boolean {
                     val event = mediaButtonIntent.keyEvent() ?: return false
+                    Log.d("ShotRemote", "botão do fone: $event")
                     val command = RemoteKeyHandler.mediaCommand(event.keyCode) ?: return false
                     if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) run(command)
                     return true
@@ -53,6 +58,38 @@ object ShotRemote {
             )
             isActive = true
         }
+        // Desde o Android 8, os botões do fone vão para o app que tocou áudio por último.
+        // Sem isso, eles continuam indo para o app de música. Meio segundo de silêncio resolve.
+        runCatching { playSilence() }
+    }
+
+    private fun playSilence() {
+        val rate = 8000
+        val samples = ShortArray(rate / 2)
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build(),
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(rate)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build(),
+            )
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .setBufferSizeInBytes(samples.size * 2)
+            .build()
+        track.write(samples, 0, samples.size)
+        track.notificationMarkerPosition = samples.size
+        track.setPlaybackPositionUpdateListener(object : AudioTrack.OnPlaybackPositionUpdateListener {
+            override fun onMarkerReached(t: AudioTrack) = t.release()
+            override fun onPeriodicNotification(t: AudioTrack) = Unit
+        })
+        track.play()
     }
 
     fun detach() {
@@ -68,7 +105,16 @@ object ShotRemote {
 
     /** Chamado pela Activity para toda tecla. Devolve true quando a tecla foi usada aqui. */
     fun onKeyEvent(event: KeyEvent): Boolean {
-        if (onCommand == null || !keys.handles(event.keyCode)) return false
+        if (onCommand == null) return false
+        // Botões de fone: com a tela ligada e o app na frente, o Android entrega a tecla
+        // primeiro para a Activity. Se ela não usar, a tecla vai para o app de música que
+        // tocou por último (não para a nossa MediaSession, que não toca som). Por isso
+        // tratamos aqui mesmo.
+        RemoteKeyHandler.mediaCommand(event.keyCode)?.let { command ->
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) run(command)
+            return true
+        }
+        if (!keys.handles(event.keyCode)) return false
         val command = when (event.action) {
             KeyEvent.ACTION_DOWN -> keys.onDown(event.keyCode, event.repeatCount, event.eventTime, event.downTime)
             KeyEvent.ACTION_UP -> keys.onUp(event.keyCode, event.isCanceled)
