@@ -45,12 +45,14 @@ import com.elias.swish.lifting.SetValues
 import com.elias.swish.lifting.Workout
 import com.elias.swish.lifting.WorkoutParseResult
 import com.elias.swish.lifting.WorkoutSet
+import com.elias.swish.schedule.Weekdays
 import com.elias.swish.ui.components.SecondaryButton
 import com.elias.swish.ui.components.SwishCard
 import com.elias.swish.ui.format.formatVolume
 import com.elias.swish.ui.format.shortLabel
 import com.elias.swish.ui.theme.SwishTheme
 import com.elias.swish.ui.theme.TextBody
+import java.time.DayOfWeek
 import java.time.LocalDateTime
 
 /**
@@ -215,7 +217,8 @@ private fun PlanCard(workout: Workout, onClick: () -> Unit, onEdit: () -> Unit, 
         contentPadding = PaddingValues(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 16.dp),
         spacing = 6.dp,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            workout.order?.let { OrderBadge(it, Modifier.padding(top = 8.dp)) }
             Text(workout.name, modifier = Modifier.weight(1f).padding(top = 8.dp), style = MaterialTheme.typography.titleLarge)
             CardMenu(listOf("Editar" to onEdit, "Apagar" to onDelete))
         }
@@ -224,6 +227,13 @@ private fun PlanCard(workout: Workout, onClick: () -> Unit, onEdit: () -> Unit, 
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (workout.days.isNotEmpty()) {
+            Text(
+                Weekdays.summary(workout.days),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
         FlowRow(
             Modifier.padding(top = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -233,6 +243,19 @@ private fun PlanCard(workout: Workout, onClick: () -> Unit, onEdit: () -> Unit, 
             if (workout.exercises.size > 3) Tag("+${workout.exercises.size - 3}")
             if (workout.exercises.any { it.type == ExerciseType.Time }) Tag("isometria", accent = true)
         }
+    }
+}
+
+/** A letra do treino ("A") num quadradinho laranja. */
+@Composable
+fun OrderBadge(order: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(32.dp)
+            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(order, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimary, maxLines = 1)
     }
 }
 
@@ -308,8 +331,11 @@ private fun WorkoutListPreview() {
     SwishTheme {
         WorkoutListScreen(
             workouts = listOf(
-                StoredWorkout(1, previewWorkout("Treino A – Peito, ombro e tríceps")),
-                StoredWorkout(2, previewWorkout("Treino B – Costas e bíceps")),
+                StoredWorkout(
+                    1,
+                    previewWorkout("Treino A – Peito, ombro e tríceps").copy(order = "A", days = setOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY)),
+                ),
+                StoredWorkout(2, previewWorkout("Treino B – Costas e bíceps").copy(order = "B")),
             ),
             logs = emptyList(),
             showingDone = false,

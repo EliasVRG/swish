@@ -49,7 +49,20 @@ exercícios na [wger](https://wger.de).
   no celular depois da primeira vez.
 - **Resumo e exportação:** minutos, séries, volume (reps × peso) e o que foi feito em cada
   exercício. Exporta o JSON com o que você fez, pelo compartilhar do Android ou num arquivo.
+- **Editar e apagar:** o ⋮ de cada treino abre Editar e Apagar; em Feitos, Apagar.
 - **Feitos:** lista dos treinos terminados; tocar abre o resumo.
+- **Ordem e dias:** cada treino tem a letra da divisão (A, B, C) e os dias fixos da semana,
+  no JSON ou na edição. A lista segue a ordem.
+
+### Agenda
+
+- **Semana:** segunda a domingo, com o que está marcado em cada dia (treinos de musculação e
+  Arremesso) e o que já foi feito. Hoje, tocar num item que falta começa esse treino.
+- **Ofensiva:** quantos dias planejados seguidos você cumpriu, e o recorde. Conta só os dias
+  com treino marcado: se você marcou 3 dias na semana, só esses 3 contam. Um dia vale quando
+  tudo dele foi feito; na musculação vale qualquer treino (era o A e você fez o B, conta).
+  Hoje só quebra quando o dia acabar. Treino em dia de descanso aparece, mas não soma.
+- Os dias do Arremesso ficam no cartão **Dias de arremesso**, na tela inicial.
 
 ## Como funciona
 
@@ -90,7 +103,13 @@ resultado. O caminho é este:
    corrigir, ou corrija no próprio campo.
 5. Para vários treinos (A, B, C), repita: um JSON por treino.
 
-Para apagar um treino da lista, segure o dedo nele.
+Para mudar um treino depois de importado, toque no ⋮ do cartão e escolha **Editar**: dá
+para trocar nome, descanso, ordem, dias da semana e tipo dos exercícios, peso do corpo, séries,
+reps, peso e tempo. No mesmo menu, **Apagar** tira o treino da lista. Em Feitos, o ⋮ apaga um
+treino feito.
+
+Os dias do Arremesso não vêm de JSON: escolha no cartão **Dias de arremesso**, na tela inicial
+da aba Arremesso.
 
 ### O pedido para o GPT
 
@@ -103,6 +122,8 @@ Monte meu treino e responda SÓ com um JSON neste formato, sem texto antes ou de
 {
   "formato": "swish-treino/1",
   "nome": "Treino A – ...",
+  "ordem": "A",
+  "dias": ["seg", "qui"],
   "descanso_padrao_s": 90,
   "exercicios": [
     {
@@ -122,6 +143,8 @@ Regras:
 - Uma entrada em "series" para cada série. Séries com reps ou peso diferentes são permitidas.
 - "peso_kg": null quando for peso do corpo.
 - "busca" é o nome mais comum do exercício em inglês (ex.: "bench press").
+- "ordem" é a letra do treino na divisão (A, B, C...). O app faz os treinos nessa ordem.
+- "dias" são os dias da semana desse treino: "seg", "ter", "qua", "qui", "sex", "sab", "dom". Distribua os treinos da divisão pelos dias que eu disser que posso treinar.
 - Um treino por JSON. Se forem vários treinos (A, B, C), mande um JSON separado para cada.
 ```
 
@@ -130,6 +153,8 @@ Regras:
 | Campo | Obrigatório | O que é |
 |---|---|---|
 | `nome` | sim | Nome do treino, como aparece na lista. |
+| `ordem` | não | Letra do treino na divisão (`"A"`, `"B"`...), até 3 caracteres. A lista segue essa ordem. |
+| `dias` | não | Dias da semana do treino, como `["seg", "qui"]` (`seg`, `ter`, `qua`, `qui`, `sex`, `sab`, `dom`; aceita também "segunda", "sábado"). É o que monta a agenda. |
 | `descanso_padrao_s` | não | Descanso entre séries, em segundos. Sem ele, 90. |
 | `exercicios` | sim | Lista com pelo menos um exercício. |
 | `exercicios[].nome` | sim | Nome do exercício, em português. |
@@ -223,10 +248,12 @@ app/src/main/java/com/elias/swish/
 │   └── db/          Banco Room: database, DAOs, migração e conversores
 ├── detection/       Detector YOLO (LiteRT), análise de quadros, caixas e região de análise
 ├── lifting/         Musculação: modelo do treino, JSON, treino em andamento, cronômetros, wger
+├── schedule/        Agenda: dias da semana, semana planejada e ofensiva
 ├── training/        Contador de arremessos e a regra de contagem (ShotTracker)
 └── ui/
+    ├── agenda/      Aba Agenda: semana e ofensiva
     ├── camera/      Prévia da câmera, permissão, desenho das detecções
-    ├── components/  Peças reutilizáveis: cartões, botões, área da câmera
+    ├── components/  Peças reutilizáveis: cartões, botões, área da câmera, dias da semana
     ├── format/      Formatação de datas, tempo e números
     ├── lifting/     Telas da Musculação: lista, importar, treino, descanso, resumo, como fazer
     ├── screens/     Arremesso: Início, Histórico, Preparar câmera, Gravando, Resumo
@@ -248,6 +275,7 @@ Os testes cobrem a lógica que não depende do Android:
 - **JSON dos treinos:** leitura do formato, mensagens de erro, ida e volta da exportação e volume.
 - **Treino em andamento:** ajustes das séries, marcar e desmarcar, descanso ±15 s, isometria.
 - **wger:** escolha do exercício certo na busca, português antes de inglês, limpeza do HTML.
+- **Agenda:** dias planejados, qual treino feito marca qual planejado, ofensiva e recorde.
 
 ## Próximos passos
 

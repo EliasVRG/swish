@@ -9,6 +9,8 @@ const val GPT_PROMPT = """Monte meu treino e responda SÓ com um JSON neste form
 {
   "formato": "swish-treino/1",
   "nome": "Treino A – ...",
+  "ordem": "A",
+  "dias": ["seg", "qui"],
   "descanso_padrao_s": 90,
   "exercicios": [
     {
@@ -28,4 +30,6 @@ Regras:
 - Uma entrada em "series" para cada série. Séries com reps ou peso diferentes são permitidas.
 - "peso_kg": null quando for peso do corpo.
 - "busca" é o nome mais comum do exercício em inglês (ex.: "bench press").
+- "ordem" é a letra do treino na divisão (A, B, C...). O app faz os treinos nessa ordem.
+- "dias" são os dias da semana desse treino: "seg", "ter", "qua", "qui", "sex", "sab", "dom". Distribua os treinos da divisão pelos dias que eu disser que posso treinar.
 - Um treino por JSON. Se forem vários treinos (A, B, C), mande um JSON separado para cada."""

@@ -60,9 +60,12 @@ class LiftingViewModel(application: Application) : AndroidViewModel(application)
     /** Se a lista abre em Feitos (depois de terminar um treino) ou em Treinos. Fica aqui para sobreviver à troca de tela. */
     var listShowsDone by mutableStateOf(false)
 
-    /** Planos importados, o mais novo primeiro. */
+    /** Planos na ordem da divisão (A, B, C...); os sem "ordem" vêm depois, o mais novo primeiro. */
     val workouts: StateFlow<List<StoredWorkout>> = dao.observeWorkouts()
-        .map { rows -> rows.map { StoredWorkout(it.id, WorkoutJson.decodeStored(it.json)) } }
+        .map { rows ->
+            rows.map { StoredWorkout(it.id, WorkoutJson.decodeStored(it.json)) }
+                .sortedWith(compareBy(Workout.BY_ORDER) { it.workout })
+        }
         .flowOn(Dispatchers.Default) // ler o JSON fora da thread da tela
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

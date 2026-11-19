@@ -28,6 +28,7 @@ import com.elias.swish.detection.DetectionEngine
 import com.elias.swish.detection.DetectorConfig
 import com.elias.swish.detection.FrameResult
 import com.elias.swish.detection.analysisRegion
+import com.elias.swish.schedule.Weekdays
 import com.elias.swish.training.ShotCounter
 import com.elias.swish.training.ShotResult
 import com.elias.swish.training.ShotTracker
@@ -38,6 +39,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -199,6 +201,19 @@ class SwishViewModel(application: Application) : AndroidViewModel(application) {
         prefs.edit { putBoolean(KEY_RECORD_VIDEO, enabled) }
     }
 
+    // ---------- Dias de arremesso ----------
+
+    /** Os dias da semana em que você planeja arremessar. Guardados como "seg", "qui"... */
+    var shotDays by mutableStateOf(
+        prefs.getStringSet(KEY_SHOT_DAYS, emptySet()).orEmpty().mapNotNull(Weekdays::parse).toSet(),
+    )
+        private set
+
+    fun toggleShotDay(day: DayOfWeek) {
+        shotDays = if (day in shotDays) shotDays - day else shotDays + day
+        prefs.edit { putStringSet(KEY_SHOT_DAYS, shotDays.map(Weekdays::code).toSet()) }
+    }
+
     /** Roda na thread de análise, uma vez por quadro. */
     private fun onFrame(frame: FrameResult) {
         val t = tracker ?: return
@@ -249,6 +264,7 @@ class SwishViewModel(application: Application) : AndroidViewModel(application) {
 
     private companion object {
         const val KEY_RECORD_VIDEO = "record_video"
+        const val KEY_SHOT_DAYS = "shot_days"
         const val KEY_RIM_LEFT = "rim_left"
         const val KEY_RIM_TOP = "rim_top"
         const val KEY_RIM_RIGHT = "rim_right"

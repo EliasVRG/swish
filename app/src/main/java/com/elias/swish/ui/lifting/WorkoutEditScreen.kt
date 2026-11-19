@@ -45,16 +45,19 @@ import com.elias.swish.lifting.isBodyweight
 import com.elias.swish.lifting.moveExercise
 import com.elias.swish.lifting.removeExercise
 import com.elias.swish.lifting.removeSet
+import com.elias.swish.lifting.toggleDay
 import com.elias.swish.lifting.renamed
 import com.elias.swish.lifting.updateExercise
 import com.elias.swish.lifting.updateSet
 import com.elias.swish.lifting.withBodyweight
 import com.elias.swish.lifting.withDefaultRest
+import com.elias.swish.lifting.withOrder
 import com.elias.swish.lifting.withType
 import com.elias.swish.ui.components.PrimaryButton
 import com.elias.swish.ui.components.SecondaryButton
 import com.elias.swish.ui.components.SectionLabel
 import com.elias.swish.ui.components.SwishCard
+import com.elias.swish.ui.components.WeekdayPicker
 import com.elias.swish.ui.format.formatKg
 import com.elias.swish.ui.theme.SwishTheme
 
@@ -103,13 +106,23 @@ fun WorkoutEditScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             SwishCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp), spacing = 12.dp) {
-                OutlinedTextField(
-                    value = draft.name,
-                    onValueChange = { name -> onChange { it.renamed(name) } },
-                    label = { Text("Nome do treino") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = draft.order.orEmpty(),
+                        onValueChange = { order -> onChange { it.withOrder(order) } },
+                        label = { Text("Ordem") },
+                        placeholder = { Text("A") },
+                        singleLine = true,
+                        modifier = Modifier.width(88.dp),
+                    )
+                    OutlinedTextField(
+                        value = draft.name,
+                        onValueChange = { name -> onChange { it.renamed(name) } },
+                        label = { Text("Nome do treino") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 Stepper(
                     label = "Descanso padrão entre séries (s)",
                     value = "${draft.defaultRestSeconds}",
@@ -123,6 +136,14 @@ fun WorkoutEditScreen(
                     },
                     modifier = Modifier.width(200.dp),
                 )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        if (draft.days.isEmpty()) "Dias deste treino (nenhum: fica fora da agenda)" else "Dias deste treino",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    WeekdayPicker(draft.days, onToggle = { day -> onChange { it.toggleDay(day) } })
+                }
             }
 
             draft.exercises.forEachIndexed { i, exercise ->

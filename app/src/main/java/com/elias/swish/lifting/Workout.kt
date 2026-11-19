@@ -1,5 +1,6 @@
 package com.elias.swish.lifting
 
+import java.time.DayOfWeek
 import java.time.LocalDateTime
 
 /** Como o exercício é medido: repetições com peso, ou tempo segurando (isometria, como a prancha). */
@@ -44,6 +45,10 @@ data class Workout(
     val name: String,
     val exercises: List<Exercise>,
     val defaultRestSeconds: Int = DEFAULT_REST_SECONDS,
+    /** A posição na divisão de treinos ("A", "B", "C"...). Define a ordem da lista e do rodízio. */
+    val order: String? = null,
+    /** Os dias da semana em que este treino deve ser feito. Vazio é "sem dia fixo". */
+    val days: Set<DayOfWeek> = emptySet(),
     val performedAt: LocalDateTime? = null,
     val durationMinutes: Int? = null,
 ) {
@@ -67,5 +72,11 @@ data class Workout(
 
     companion object {
         const val DEFAULT_REST_SECONDS = 90
+
+        /**
+         * A ordem da divisão: primeiro os que têm "ordem" (A, B, C... e 2 antes de 10),
+         * depois os sem ordem, que ficam na ordem em que já estavam.
+         */
+        val BY_ORDER: Comparator<Workout> = compareBy<Workout>({ it.order == null }, { it.order?.length }, { it.order })
     }
 }

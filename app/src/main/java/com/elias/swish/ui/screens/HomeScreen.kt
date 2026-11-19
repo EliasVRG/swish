@@ -39,10 +39,12 @@ import com.elias.swish.ui.components.PrimaryButton
 import com.elias.swish.ui.components.SectionLabel
 import com.elias.swish.ui.components.StatTile
 import com.elias.swish.ui.components.SwishCard
+import com.elias.swish.ui.components.WeekdayPicker
 import com.elias.swish.ui.format.longLabel
 import com.elias.swish.ui.format.shortLabel
 import com.elias.swish.ui.theme.SwishTheme
 import com.elias.swish.ui.theme.TextBody
+import java.time.DayOfWeek
 import java.time.LocalDate
 
 @Composable
@@ -50,6 +52,8 @@ fun HomeScreen(
     sessions: List<TrainingSession>,
     onStartTraining: () -> Unit,
     onOpenHistory: () -> Unit,
+    shotDays: Set<DayOfWeek>,
+    onToggleShotDay: (DayOfWeek) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val overview = sessions.overview()
@@ -72,6 +76,7 @@ fun HomeScreen(
                 StatTile("${overview.avgPct}%", "média geral", Modifier.weight(1f))
             }
             HistoryLink(sessions.size, onOpenHistory)
+            ShotDaysCard(shotDays, onToggleShotDay)
             TripodTip()
         }
         PrimaryButton(
@@ -193,6 +198,22 @@ private fun HistoryLink(savedCount: Int, onClick: () -> Unit) {
     }
 }
 
+/** Em que dias da semana você quer arremessar. Entra na agenda e na ofensiva. */
+@Composable
+private fun ShotDaysCard(days: Set<DayOfWeek>, onToggle: (DayOfWeek) -> Unit) {
+    SwishCard(Modifier.fillMaxWidth(), radius = 16.dp, contentPadding = PaddingValues(16.dp), spacing = 12.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionLabel("Dias de arremesso", Modifier.weight(1f))
+            Text(
+                if (days.isEmpty()) "nenhum" else "${days.size}x na semana",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        WeekdayPicker(days, onToggle)
+    }
+}
+
 @Composable
 private fun TripodTip() {
     SwishCard(
@@ -219,5 +240,13 @@ private fun TripodTip() {
 @Preview(widthDp = 390, heightDp = 844, showBackground = true, backgroundColor = 0xFF0E0F11)
 @Composable
 private fun HomePreview() {
-    SwishTheme { HomeScreen(sessions = sampleSessions(), onStartTraining = {}, onOpenHistory = {}) }
+    SwishTheme {
+        HomeScreen(
+            sessions = sampleSessions(),
+            onStartTraining = {},
+            onOpenHistory = {},
+            shotDays = setOf(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY),
+            onToggleShotDay = {},
+        )
+    }
 }

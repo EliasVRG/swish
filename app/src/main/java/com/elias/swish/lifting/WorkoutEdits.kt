@@ -1,5 +1,6 @@
 package com.elias.swish.lifting
 
+import java.time.DayOfWeek
 import kotlin.math.round
 
 /**
@@ -9,6 +10,15 @@ import kotlin.math.round
  */
 
 fun Workout.renamed(name: String): Workout = copy(name = name)
+
+/** A letra do treino na divisão; vazio tira a ordem. */
+fun Workout.withOrder(order: String): Workout = copy(order = order.trim().uppercase().take(MAX_ORDER_LENGTH).ifEmpty { null })
+
+/** "A" é curto o bastante para a etiqueta do cartão; 3 caracteres permitem "A1" ou "10". */
+const val MAX_ORDER_LENGTH = 3
+
+/** Liga ou desliga um dia da semana do treino. */
+fun Workout.toggleDay(day: DayOfWeek): Workout = copy(days = if (day in days) days - day else days + day)
 
 fun Workout.withDefaultRest(seconds: Int): Workout = copy(defaultRestSeconds = seconds.coerceAtLeast(0))
 
