@@ -22,11 +22,13 @@ class RemoteKeyHandler(
     private val longPressMs: Long = LONG_PRESS_MS,
     private val doubleClickMs: Long = DOUBLE_CLICK_MS,
     private val dedupeMs: Long = DEDUPE_MS,
+    private val mergeGapMs: Long = MERGE_GAP_MS,
 ) {
     private var heldKey: Int? = null
     private var longFired = false
     private var ignoringPress = false
     private var lastClickDown = Long.MIN_VALUE / 2
+    private var lastClickUp = Long.MIN_VALUE / 2
 
     /** Quando o 1º clique vira cesta se não vier outro; null = nada pendente. */
     var pendingDeadline: Long? = null
@@ -46,8 +48,9 @@ class RemoteKeyHandler(
             longFired = false
             ignoringPress = false
             if (keyCode == CLICK) {
-                // Mesmo aperto chegando duas vezes (alguns controles mandam teclas repetidas).
-                if (downTime - lastClickDown < dedupeMs) {
+                // Mesmo aperto chegando duas vezes. Alguns controles mandam a tecla repetida;
+                // o de selfie às vezes manda Volume − e, colado na soltura, Volume +.
+                if (downTime - lastClickDown < dedupeMs || downTime - lastClickUp < mergeGapMs) {
                     ignoringPress = true
                     return null
                 }
@@ -69,6 +72,7 @@ class RemoteKeyHandler(
     fun onUp(keyCode: Int, eventTime: Long, canceled: Boolean = false): ShotCommand? {
         if (keyCode != heldKey) return null
         heldKey = null
+        if (keyCode == CLICK) lastClickUp = eventTime
         if (ignoringPress || longFired || canceled) return null
         if (keyCode == MISS) return ShotCommand.MISSED
         if (pendingDeadline != null) {
@@ -95,6 +99,7 @@ class RemoteKeyHandler(
         ignoringPress = false
         pendingDeadline = null
         lastClickDown = Long.MIN_VALUE / 2
+        lastClickUp = Long.MIN_VALUE / 2
     }
 
     private fun flushPending(): ShotCommand? {
@@ -107,6 +112,8 @@ class RemoteKeyHandler(
         const val LONG_PRESS_MS = 600L
         const val DOUBLE_CLICK_MS = 500L
         const val DEDUPE_MS = 120L
+        /** Uma tecla que começa até aqui depois da outra soltar é o mesmo aperto. */
+        const val MERGE_GAP_MS = 40L
 
         const val CLICK = KeyEvent.KEYCODE_VOLUME_UP
         const val MISS = KeyEvent.KEYCODE_VOLUME_DOWN

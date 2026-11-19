@@ -77,6 +77,19 @@ class RemoteKeyHandlerTest {
     }
 
     @Test
+    fun keyStartingRightAtReleaseIsSamePress() {
+        // Gravado do controle de selfie: Volume − e, colado na soltura, Volume + (um aperto só).
+        assertNull(h.onDown(KEYCODE_VOLUME_UP, 0, 1000, 1000))
+        assertNull(h.onUp(KEYCODE_VOLUME_UP, 1147))
+        assertNull(h.onDown(KEYCODE_VOLUME_UP, 0, 1147, 1147))
+        assertNull(h.onUp(KEYCODE_VOLUME_UP, 1260))
+        assertEquals(ShotCommand.MADE, h.onTimeout(1647))
+        // Um duplo clique de verdade (com intervalo humano) continua sendo errou.
+        assertNull(tap(KEYCODE_VOLUME_UP, 3000))
+        assertEquals(ShotCommand.MISSED, tap(KEYCODE_VOLUME_UP, 3200))
+    }
+
+    @Test
     fun phoneVolumeDownIsImmediateMissAndFlushesPendingClick() {
         assertEquals(ShotCommand.MISSED, tap(KEYCODE_VOLUME_DOWN, 1000))
         assertNull(tap(KEYCODE_VOLUME_UP, 2000))
