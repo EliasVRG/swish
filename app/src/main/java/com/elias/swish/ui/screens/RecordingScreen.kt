@@ -236,7 +236,7 @@ private fun ManualPanel(onShot: (made: Boolean) -> Unit, onUndo: () -> Unit, can
             textAlign = TextAlign.Center,
         )
         Text(
-            "Sem tocar: Volume + cesta · Volume − errou · segurar desfaz",
+            "Controle/Volume +: 1 clique cesta · 2 cliques errou · segurar desfaz",
             modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

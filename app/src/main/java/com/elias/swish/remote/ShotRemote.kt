@@ -10,13 +10,17 @@ import android.media.ToneGenerator
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 
 /**
  * Liga os botões físicos à tela de gravação enquanto ela está aberta.
  *
- * - Volume do celular e controle Bluetooth de selfie chegam pela Activity ([onKeyEvent]).
+ * - Volume do celular e controle Bluetooth de selfie chegam pela Activity ([onKeyEvent]):
+ *   1 clique = cesta, 2 cliques = errou, segurar = desfazer (ver [RemoteKeyHandler]).
  * - Botões de fone Bluetooth chegam por uma MediaSession, ativa só durante o treino.
  *
  * Cada comando aceito toca um bipe diferente, porque o celular costuma estar longe
@@ -27,6 +31,11 @@ object ShotRemote {
     private var onCommand: ((ShotCommand) -> Boolean)? = null
     private var tones: ToneGenerator? = null
     private var session: MediaSession? = null
+    private val main = Handler(Looper.getMainLooper())
+    private val timeout = Runnable {
+        keys.onTimeout(SystemClock.uptimeMillis())?.let(::run)
+        schedule()
+    }
 
     /**
      * Começa a ouvir. [handler] aplica o comando e devolve se ele valeu
@@ -94,6 +103,8 @@ object ShotRemote {
 
     fun detach() {
         onCommand = null
+        main.removeCallbacks(timeout)
+        keys.reset()
         session?.run {
             isActive = false
             release()
@@ -114,15 +125,27 @@ object ShotRemote {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) run(command)
             return true
         }
-        if (!keys.handles(event.keyCode)) return false
+        // Controle de selfie: o botão único alterna Volume + e Volume − a cada aperto (para
+        // o volume não mudar). Então, vindo de aparelho externo, qualquer volume é "clique".
+        val external = event.device?.isExternal == true
+        val keyCode = if (external && keys.handles(event.keyCode)) RemoteKeyHandler.CLICK else event.keyCode
+        if (!keys.handles(keyCode)) return false
         val command = when (event.action) {
-            KeyEvent.ACTION_DOWN -> keys.onDown(event.keyCode, event.repeatCount, event.eventTime, event.downTime)
-            KeyEvent.ACTION_UP -> keys.onUp(event.keyCode, event.isCanceled)
+            KeyEvent.ACTION_DOWN -> keys.onDown(keyCode, event.repeatCount, event.eventTime, event.downTime)
+            KeyEvent.ACTION_UP -> keys.onUp(keyCode, event.eventTime, event.isCanceled)
             else -> null
         }
+        if (event.repeatCount == 0) Log.d("ShotRemote", "tecla ${KeyEvent.keyCodeToString(event.keyCode)} externo=$external -> $command")
         command?.let(::run)
+        schedule()
         // Consome a tecla mesmo sem comando: o volume não muda durante o treino.
         return true
+    }
+
+    /** Agenda a conferência do clique pendente (vira cesta se não vier o 2º). */
+    private fun schedule() {
+        main.removeCallbacks(timeout)
+        keys.pendingDeadline?.let { main.postAtTime(timeout, it) }
     }
 
     private fun run(command: ShotCommand) {

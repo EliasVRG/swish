@@ -7,22 +7,33 @@ enum class ShotCommand { MADE, MISSED, UNDO }
 
 /**
  * Traduz botões físicos em comandos de contagem, para marcar sem encostar na tela
- * (mão suja de quadra). Vale para os botões de volume do celular e para controles
- * Bluetooth de selfie, que mandam as mesmas teclas.
+ * (mão suja de quadra).
  *
- * - Volume + (toque) = cesta
- * - Volume − (toque) = errou
- * - Segurar qualquer um dos dois = desfazer
+ * - "Clique" (Volume + do celular ou o botão do controle de selfie):
+ *   1 clique = cesta, 2 cliques rápidos = errou, segurar = desfazer.
+ * - Volume − do celular: errou na hora; segurar = desfazer.
  *
- * O comando curto só sai quando a tecla é solta, para não marcar uma cesta antes de
- * saber se era um toque ou um "segurar". Não depende do Android: dá para testar na JVM.
+ * Como 1 clique pode virar 2, a cesta só sai quando a janela do 2º clique fecha:
+ * quem usa a classe chama [onTimeout] em [pendingDeadline]. O comando curto só sai
+ * quando a tecla é solta, para saber se era toque ou "segurar".
+ * Não depende do Android: dá para testar na JVM.
  */
-class RemoteKeyHandler(private val longPressMs: Long = LONG_PRESS_MS) {
+class RemoteKeyHandler(
+    private val longPressMs: Long = LONG_PRESS_MS,
+    private val doubleClickMs: Long = DOUBLE_CLICK_MS,
+    private val dedupeMs: Long = DEDUPE_MS,
+) {
     private var heldKey: Int? = null
     private var longFired = false
+    private var ignoringPress = false
+    private var lastClickDown = Long.MIN_VALUE / 2
+
+    /** Quando o 1º clique vira cesta se não vier outro; null = nada pendente. */
+    var pendingDeadline: Long? = null
+        private set
 
     /** Se a tecla é uma das que o treino usa (e por isso não deve mudar o volume). */
-    fun handles(keyCode: Int): Boolean = keyCode in SHORT
+    fun handles(keyCode: Int): Boolean = keyCode == CLICK || keyCode == MISS
 
     /**
      * Tecla apertada. O Android repete o evento enquanto a tecla segue apertada
@@ -33,30 +44,72 @@ class RemoteKeyHandler(private val longPressMs: Long = LONG_PRESS_MS) {
         if (repeatCount == 0) {
             heldKey = keyCode
             longFired = false
-            return null
+            ignoringPress = false
+            if (keyCode == CLICK) {
+                // Mesmo aperto chegando duas vezes (alguns controles mandam teclas repetidas).
+                if (downTime - lastClickDown < dedupeMs) {
+                    ignoringPress = true
+                    return null
+                }
+                lastClickDown = downTime
+                return null
+            }
+            // Volume − com um clique pendente: o clique era uma cesta.
+            return flushPending()
         }
-        if (keyCode == heldKey && !longFired && eventTime - downTime >= longPressMs) {
+        if (keyCode == heldKey && !ignoringPress && !longFired && eventTime - downTime >= longPressMs) {
             longFired = true
+            pendingDeadline = null // segurar logo depois de um clique: só desfaz
             return ShotCommand.UNDO
         }
         return null
     }
 
     /** Tecla solta: se não virou "segurar", é o comando curto dela. */
-    fun onUp(keyCode: Int, canceled: Boolean = false): ShotCommand? {
+    fun onUp(keyCode: Int, eventTime: Long, canceled: Boolean = false): ShotCommand? {
         if (keyCode != heldKey) return null
         heldKey = null
-        if (longFired || canceled) return null
-        return SHORT[keyCode]
+        if (ignoringPress || longFired || canceled) return null
+        if (keyCode == MISS) return ShotCommand.MISSED
+        if (pendingDeadline != null) {
+            pendingDeadline = null
+            return ShotCommand.MISSED
+        }
+        pendingDeadline = eventTime + doubleClickMs
+        return null
+    }
+
+    /** Hora de conferir o clique pendente: se ninguém clicou de novo, é cesta. */
+    fun onTimeout(now: Long): ShotCommand? {
+        val deadline = pendingDeadline ?: return null
+        if (heldKey == CLICK && !ignoringPress) return null // 2º clique em andamento
+        if (now < deadline) return null
+        pendingDeadline = null
+        return ShotCommand.MADE
+    }
+
+    /** Esquece o que estava pela metade (ao sair do treino). */
+    fun reset() {
+        heldKey = null
+        longFired = false
+        ignoringPress = false
+        pendingDeadline = null
+        lastClickDown = Long.MIN_VALUE / 2
+    }
+
+    private fun flushPending(): ShotCommand? {
+        if (pendingDeadline == null) return null
+        pendingDeadline = null
+        return ShotCommand.MADE
     }
 
     companion object {
         const val LONG_PRESS_MS = 600L
+        const val DOUBLE_CLICK_MS = 500L
+        const val DEDUPE_MS = 120L
 
-        private val SHORT = mapOf(
-            KeyEvent.KEYCODE_VOLUME_UP to ShotCommand.MADE,
-            KeyEvent.KEYCODE_VOLUME_DOWN to ShotCommand.MISSED,
-        )
+        const val CLICK = KeyEvent.KEYCODE_VOLUME_UP
+        const val MISS = KeyEvent.KEYCODE_VOLUME_DOWN
 
         /**
          * Botões de mídia de fone Bluetooth: 1 toque = cesta, 2 toques (próxima) = errou,
