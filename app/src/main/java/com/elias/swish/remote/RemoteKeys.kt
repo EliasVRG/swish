@@ -10,10 +10,12 @@ enum class ShotCommand { MADE, MISSED, UNDO }
  * (mão suja de quadra).
  *
  * - "Clique" (Volume + do celular ou o botão do controle de selfie):
- *   1 clique = cesta, 2 cliques rápidos = errou, segurar = desfazer.
+ *   1 clique = cesta, 2 cliques rápidos = errou, 3 cliques rápidos = desfazer.
+ *   Segurar também desfaz (só nos botões do celular: o controle de selfie não manda
+ *   o aperto longo).
  * - Volume − do celular: errou na hora; segurar = desfazer.
  *
- * Como 1 clique pode virar 2, a cesta só sai quando a janela do 2º clique fecha:
+ * Como 1 clique pode virar 2 ou 3, o comando só sai quando a janela do próximo fecha:
  * quem usa a classe chama [onTimeout] em [pendingDeadline]. O comando curto só sai
  * quando a tecla é solta, para saber se era toque ou "segurar".
  * Não depende do Android: dá para testar na JVM.
@@ -30,7 +32,10 @@ class RemoteKeyHandler(
     private var lastClickDown = Long.MIN_VALUE / 2
     private var lastClickUp = Long.MIN_VALUE / 2
 
-    /** Quando o 1º clique vira cesta se não vier outro; null = nada pendente. */
+    /** Cliques curtos seguidos, esperando a janela fechar. */
+    private var clicks = 0
+
+    /** Quando os cliques pendentes viram comando se não vier outro; null = nada pendente. */
     var pendingDeadline: Long? = null
         private set
 
@@ -57,12 +62,12 @@ class RemoteKeyHandler(
                 lastClickDown = downTime
                 return null
             }
-            // Volume − com um clique pendente: o clique era uma cesta.
+            // Volume − com cliques pendentes: eles valem antes (1 = cesta, 2 = errou).
             return flushPending()
         }
         if (keyCode == heldKey && !ignoringPress && !longFired && eventTime - downTime >= longPressMs) {
             longFired = true
-            pendingDeadline = null // segurar logo depois de um clique: só desfaz
+            clearPending() // segurar logo depois de um clique: só desfaz
             return ShotCommand.UNDO
         }
         return null
@@ -75,9 +80,10 @@ class RemoteKeyHandler(
         if (keyCode == CLICK) lastClickUp = eventTime
         if (ignoringPress || longFired || canceled) return null
         if (keyCode == MISS) return ShotCommand.MISSED
-        if (pendingDeadline != null) {
-            pendingDeadline = null
-            return ShotCommand.MISSED
+        clicks++
+        if (clicks >= 3) {
+            clearPending()
+            return ShotCommand.UNDO
         }
         pendingDeadline = eventTime + doubleClickMs
         return null
@@ -88,8 +94,7 @@ class RemoteKeyHandler(
         val deadline = pendingDeadline ?: return null
         if (heldKey == CLICK && !ignoringPress) return null // 2º clique em andamento
         if (now < deadline) return null
-        pendingDeadline = null
-        return ShotCommand.MADE
+        return flushPending()
     }
 
     /** Esquece o que estava pela metade (ao sair do treino). */
@@ -97,15 +102,24 @@ class RemoteKeyHandler(
         heldKey = null
         longFired = false
         ignoringPress = false
-        pendingDeadline = null
+        clearPending()
         lastClickDown = Long.MIN_VALUE / 2
         lastClickUp = Long.MIN_VALUE / 2
     }
 
     private fun flushPending(): ShotCommand? {
-        if (pendingDeadline == null) return null
+        val command = when (clicks) {
+            0 -> null
+            1 -> ShotCommand.MADE
+            else -> ShotCommand.MISSED
+        }
+        clearPending()
+        return command
+    }
+
+    private fun clearPending() {
+        clicks = 0
         pendingDeadline = null
-        return ShotCommand.MADE
     }
 
     companion object {

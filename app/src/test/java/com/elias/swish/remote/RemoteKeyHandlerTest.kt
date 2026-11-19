@@ -31,11 +31,25 @@ class RemoteKeyHandlerTest {
     }
 
     @Test
-    fun doubleClickIsMissed() {
+    fun doubleClickIsMissedAfterWindow() {
         assertNull(tap(KEYCODE_VOLUME_UP, 1000))
-        assertEquals(ShotCommand.MISSED, tap(KEYCODE_VOLUME_UP, 1300))
+        assertNull(tap(KEYCODE_VOLUME_UP, 1300))
+        assertNull(h.onTimeout(1700)) // ainda pode vir o 3º
+        assertEquals(ShotCommand.MISSED, h.onTimeout(1880))
         assertNull(h.pendingDeadline)
         assertNull(h.onTimeout(5000))
+    }
+
+    @Test
+    fun tripleClickUndoesRightAway() {
+        assertNull(tap(KEYCODE_VOLUME_UP, 1000))
+        assertNull(tap(KEYCODE_VOLUME_UP, 1300))
+        assertEquals(ShotCommand.UNDO, tap(KEYCODE_VOLUME_UP, 1600))
+        assertNull(h.pendingDeadline)
+        assertNull(h.onTimeout(5000))
+        // Depois disso, um clique volta a ser cesta.
+        assertNull(tap(KEYCODE_VOLUME_UP, 6000))
+        assertEquals(ShotCommand.MADE, h.onTimeout(6580))
     }
 
     @Test
@@ -43,7 +57,19 @@ class RemoteKeyHandlerTest {
         assertNull(tap(KEYCODE_VOLUME_UP, 1000))
         assertNull(h.onDown(KEYCODE_VOLUME_UP, 0, 1550, 1550))
         assertNull(h.onTimeout(1580)) // 2º clique em andamento: não vira cesta
-        assertEquals(ShotCommand.MISSED, h.onUp(KEYCODE_VOLUME_UP, 1650))
+        assertNull(h.onUp(KEYCODE_VOLUME_UP, 1650))
+        assertEquals(ShotCommand.MISSED, h.onTimeout(2150))
+    }
+
+    @Test
+    fun recordedRemoteTripleClickWithGluedKeys() {
+        // Controle de selfie: 3 apertos, o 2º chega como duas teclas coladas.
+        assertNull(tap(KEYCODE_VOLUME_UP, 1000))
+        assertNull(h.onDown(KEYCODE_VOLUME_UP, 0, 1250, 1250))
+        assertNull(h.onUp(KEYCODE_VOLUME_UP, 1397))
+        assertNull(h.onDown(KEYCODE_VOLUME_UP, 0, 1397, 1397)) // mesma soltura: mesmo aperto
+        assertNull(h.onUp(KEYCODE_VOLUME_UP, 1510))
+        assertEquals(ShotCommand.UNDO, tap(KEYCODE_VOLUME_UP, 1750))
     }
 
     @Test
@@ -86,7 +112,8 @@ class RemoteKeyHandlerTest {
         assertEquals(ShotCommand.MADE, h.onTimeout(1647))
         // Um duplo clique de verdade (com intervalo humano) continua sendo errou.
         assertNull(tap(KEYCODE_VOLUME_UP, 3000))
-        assertEquals(ShotCommand.MISSED, tap(KEYCODE_VOLUME_UP, 3200))
+        assertNull(tap(KEYCODE_VOLUME_UP, 3200))
+        assertEquals(ShotCommand.MISSED, h.onTimeout(3780))
     }
 
     @Test
@@ -97,6 +124,11 @@ class RemoteKeyHandlerTest {
         assertEquals(ShotCommand.MADE, h.onDown(KEYCODE_VOLUME_DOWN, 0, 2200, 2200))
         assertEquals(ShotCommand.MISSED, h.onUp(KEYCODE_VOLUME_DOWN, 2280))
         assertNull(h.onTimeout(3000))
+        // Dois cliques pendentes + Volume −: o duplo clique vale como errou antes.
+        assertNull(tap(KEYCODE_VOLUME_UP, 4000))
+        assertNull(tap(KEYCODE_VOLUME_UP, 4200))
+        assertEquals(ShotCommand.MISSED, h.onDown(KEYCODE_VOLUME_DOWN, 0, 4400, 4400))
+        assertEquals(ShotCommand.MISSED, h.onUp(KEYCODE_VOLUME_DOWN, 4480))
     }
 
     @Test

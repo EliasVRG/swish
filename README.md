@@ -25,10 +25,10 @@ exercícios na [wger](https://wger.de).
   se o arremesso foi cesta pela trajetória em relação ao aro.
 - **Correção manual:** botões "+ Cesta", "+ Errou" e "Desfazer" durante o treino.
 - **Marcar sem tocar na tela** (mão suja de quadra): Controle/Volume +: 1 clique cesta ·
-  2 cliques errou · segurar desfaz. Funciona com o Volume + do celular e com o botão de um
-  controle Bluetooth de selfie (de longe, com o celular no tripé). O Volume − do celular
-  marca errou na hora. Fone Bluetooth: 1 toque = cesta (2 e 3 toques dependem do fone e
-  muitos não mandam). Cada comando toca um bipe diferente.
+  2 errou · 3 desfaz. Funciona com o Volume + do celular e com o botão de um controle
+  Bluetooth de selfie (de longe, com o celular no tripé). Nos botões do próprio celular,
+  segurar também desfaz, e o Volume − marca errou na hora. Fone Bluetooth: 1 toque = cesta
+  (2 e 3 toques dependem do fone e muitos não mandam). Cada comando toca um bipe diferente.
 - **Marcação do aro:** na tela de preparo, você arrasta o dedo em volta do aro, e o app
   lembra a marcação para o próximo treino.
 - **Vídeo de referência:** opção de gravar o treino em Full HD na galeria
@@ -276,7 +276,7 @@ Os testes cobrem a lógica que não depende do Android:
   bola que bate no aro e cai dentro, bola escondida pela rede, dois arremessos seguidos e
   bola perto da câmera.
 - **Contador:** porcentagem, maior sequência e desfazer.
-- **Botões físicos:** clique, clique duplo e "segurar" do volume/controle de selfie, botões de fone.
+- **Botões físicos:** 1, 2 e 3 cliques do volume/controle de selfie, "segurar" no celular, botões de fone.
 - **Coordenadas:** sobreposição de caixas, região de análise e conversão entre imagem e tela.
 - **JSON dos treinos:** leitura do formato, mensagens de erro, ida e volta da exportação e volume.
 - **Treino em andamento:** ajustes das séries, marcar e desmarcar, descanso ±15 s, isometria.
