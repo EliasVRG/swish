@@ -156,6 +156,8 @@ fun SwishApp(
                 },
                 onDelete = lifting::deleteWorkout,
                 onDeleteDone = lifting::deleteLog,
+                onShareReport = lifting::shareReport,
+                onSaveReport = lifting::saveReport,
                 modifier = modifier,
             )
             Screen.WorkoutInProgress -> {

@@ -1,5 +1,11 @@
 package com.elias.swish.ui.lifting
 
+import android.content.ClipData
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -44,20 +51,24 @@ import com.elias.swish.lifting.ExerciseType
 import com.elias.swish.lifting.SetValues
 import com.elias.swish.lifting.Workout
 import com.elias.swish.lifting.WorkoutParseResult
+import com.elias.swish.lifting.WorkoutReport
 import com.elias.swish.lifting.WorkoutSet
 import com.elias.swish.schedule.Weekdays
 import com.elias.swish.ui.components.SecondaryButton
+import com.elias.swish.ui.components.SectionLabel
 import com.elias.swish.ui.components.SwishCard
 import com.elias.swish.ui.format.formatVolume
 import com.elias.swish.ui.format.shortLabel
 import com.elias.swish.ui.theme.SwishTheme
 import com.elias.swish.ui.theme.TextBody
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
  * Início da aba Musculação. "Treinos" lista os planos importados (tocar abre o treino);
- * "Feitos" lista os treinos já feitos (tocar abre o resumo). O ⋮ de cada cartão edita ou apaga.
+ * "Feitos" mostra os gráficos de evolução e lista os treinos já feitos (tocar abre o resumo).
+ * O ⋮ de cada cartão edita ou apaga. "Relatório", no topo, exporta tudo num CSV.
  */
 @Composable
 fun WorkoutListScreen(
@@ -71,6 +82,8 @@ fun WorkoutListScreen(
     onEdit: (StoredWorkout) -> Unit,
     onDelete: (Long) -> Unit,
     onDeleteDone: (Long) -> Unit,
+    onShareReport: ((Uri?) -> Unit) -> Unit,
+    onSaveReport: (Uri, (Boolean) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var importing by rememberSaveable { mutableStateOf(false) }
@@ -82,7 +95,12 @@ fun WorkoutListScreen(
             Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text("Musculação", style = MaterialTheme.typography.headlineLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Musculação", modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
+                if (workouts.isNotEmpty() || logs.isNotEmpty()) {
+                    ReportMenu(onShareReport, onSaveReport)
+                }
+            }
             Segmented(
                 options = listOf("Treinos", "Feitos"),
                 selected = if (showingDone) 1 else 0,
@@ -97,6 +115,10 @@ fun WorkoutListScreen(
         ) {
             if (showingDone) {
                 if (logs.isEmpty()) item { EmptyNote("Os treinos que você terminar aparecem aqui.") }
+                if (logs.isNotEmpty()) {
+                    item { LiftingProgress(logs.map { it.workout }) }
+                    item { SectionLabel("Treinos feitos", Modifier.padding(top = 6.dp)) }
+                }
                 items(logs, key = { it.id }) {
                     DoneCard(it.workout, onClick = { onOpenDone(it.workout) }, onDelete = { deletingDone = it })
                 }
@@ -164,6 +186,56 @@ fun WorkoutListScreen(
             },
             dismissButton = { TextButton(onClick = { deletingDone = null }) { Text("Cancelar") } },
         )
+    }
+}
+
+/**
+ * O botão "Relatório": exporta os treinos cadastrados e os feitos num CSV (abre no Excel e
+ * no Google Planilhas). "Compartilhar" manda o arquivo pelo compartilhar do Android
+ * (WhatsApp, Drive, e-mail...); "Salvar arquivo" grava onde você escolher.
+ */
+@Composable
+private fun ReportMenu(onShare: ((Uri?) -> Unit) -> Unit, onSave: (Uri, (Boolean) -> Unit) -> Unit) {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    val createFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(WorkoutReport.MIME)) { uri ->
+        if (uri != null) {
+            onSave(uri) { ok ->
+                Toast.makeText(context, if (ok) "Relatório salvo" else "Não consegui salvar o relatório", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    Box {
+        TextButton(onClick = { open = true }) { Text("Relatório", color = MaterialTheme.colorScheme.primary) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("Compartilhar") },
+                onClick = {
+                    open = false
+                    onShare { uri ->
+                        if (uri == null) {
+                            Toast.makeText(context, "Não consegui gerar o relatório", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = WorkoutReport.MIME
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                putExtra(Intent.EXTRA_SUBJECT, "Relatório de musculação")
+                                clipData = ClipData.newRawUri(null, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(Intent.createChooser(send, "Exportar relatório"))
+                        }
+                    }
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Salvar arquivo") },
+                onClick = {
+                    open = false
+                    createFile.launch(WorkoutReport.fileName(LocalDate.now()))
+                },
+            )
+        }
     }
 }
 
@@ -346,6 +418,8 @@ private fun WorkoutListPreview() {
             onEdit = {},
             onDelete = {},
             onDeleteDone = {},
+            onShareReport = {},
+            onSaveReport = { _, _ -> },
         )
     }
 }

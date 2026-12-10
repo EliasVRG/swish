@@ -56,6 +56,14 @@ exercícios na [wger](https://wger.de).
   exercício. Exporta o JSON com o que você fez, pelo compartilhar do Android ou num arquivo.
 - **Editar e apagar:** o ⋮ de cada treino abre Editar e Apagar; em Feitos, Apagar.
 - **Feitos:** lista dos treinos terminados; tocar abre o resumo.
+- **Gráficos de evolução** (no topo de Feitos): total de treinos e de volume, o volume dos
+  últimos 7 treinos e a evolução de um exercício escolhido nos chips. Com peso, o gráfico mostra
+  a maior carga de cada treino; peso do corpo mostra as reps da melhor série; isometria, os
+  segundos. Exercícios com o mesmo nome em treinos diferentes somam no mesmo gráfico.
+- **Relatório:** o botão Relatório, no topo da aba, exporta um CSV com os treinos cadastrados e
+  todos os treinos feitos, uma linha por série (plano e feito lado a lado, com o volume). Abre
+  no Excel e no Google Planilhas; a coluna Tipo separa Cadastrado de Feito. Compartilhar manda o
+  arquivo (WhatsApp, Drive, e-mail); Salvar arquivo grava onde você escolher.
 - **Ordem e dias:** cada treino tem a letra da divisão (A, B, C) e os dias fixos da semana,
   no JSON ou na edição. A lista segue a ordem.
 
@@ -289,7 +297,7 @@ Os testes cobrem a lógica que não depende do Android:
 - [ ] Ajustar os parâmetros da regra de contagem (`TrackerConfig`) com esse vídeo.
 - [ ] Treinar um modelo próprio com bola, aro e tabela, para não precisar marcar o aro.
 - [ ] Posição de cada arremesso na quadra e aproveitamento por zona.
-- [ ] Musculação: gráfico de carga por exercício ao longo das semanas.
+- [x] Musculação: gráfico de carga por exercício ao longo das semanas.
 
 ## Licença
 

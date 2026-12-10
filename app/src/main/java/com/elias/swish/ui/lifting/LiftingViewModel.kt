@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.elias.swish.data.HowToResult
@@ -21,6 +22,7 @@ import com.elias.swish.lifting.Exercise
 import com.elias.swish.lifting.Workout
 import com.elias.swish.lifting.WorkoutJson
 import com.elias.swish.lifting.WorkoutParseResult
+import com.elias.swish.lifting.WorkoutReport
 import com.elias.swish.lifting.WorkoutRun
 import com.elias.swish.lifting.problem
 import com.elias.swish.lifting.tidied
@@ -29,11 +31,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 /** Um treino guardado no banco, já lido do JSON. [id] é a linha no banco. */
@@ -246,6 +251,50 @@ class LiftingViewModel(application: Application) : AndroidViewModel(application)
                 }.isSuccess
             }
             onDone(ok)
+        }
+    }
+
+    // ---------- Relatório ----------
+
+    /** O CSV com todos os planos (na ordem da lista) e todos os treinos feitos, lido direto do banco. */
+    private suspend fun reportCsv(): String = withContext(Dispatchers.Default) {
+        val plans = dao.observeWorkouts().first()
+            .map { WorkoutJson.decodeStored(it.json) }
+            .sortedWith(Workout.BY_ORDER)
+        val done = dao.observeLogs().first().map { WorkoutJson.decodeStored(it.json) }
+        WorkoutReport.csv(plans, done)
+    }
+
+    /** Grava o relatório no arquivo que você escolheu no seletor do Android. */
+    fun saveReport(uri: Uri, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val ok = runCatching {
+                val csv = reportCsv()
+                withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openOutputStream(uri)!!.use { it.write(csv.toByteArray()) }
+                }
+            }.isSuccess
+            onDone(ok)
+        }
+    }
+
+    /**
+     * Gera o relatório num arquivo temporário (cache/relatorios) e devolve o endereço dele
+     * para o compartilhar do Android, ou null se deu erro. O FileProvider deixa só o app que
+     * você escolher ler esse arquivo. O Android apaga o cache sozinho quando precisa de espaço.
+     */
+    fun shareReport(onReady: (Uri?) -> Unit) {
+        viewModelScope.launch {
+            val uri = runCatching {
+                val csv = reportCsv()
+                val app = getApplication<Application>()
+                withContext(Dispatchers.IO) {
+                    val dir = File(app.cacheDir, "relatorios").apply { mkdirs() }
+                    val file = File(dir, WorkoutReport.fileName(LocalDate.now())).apply { writeText(csv) }
+                    FileProvider.getUriForFile(app, "${app.packageName}.files", file)
+                }
+            }.getOrNull()
+            onReady(uri)
         }
     }
 
