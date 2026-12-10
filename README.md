@@ -371,6 +371,14 @@ Os testes cobrem a lógica que não depende do Android:
   registrado com o total dos dois lados (16 reps para 8 de cada lado), o que funciona no treino
   mas distorce a comparação de volume. Falta diferenciar reps por lado, carga por halter e carga
   total.
+- [ ] **Planejamento macro:** um macrociclo (como "Desenvolvimento atlético") com objetivos de
+  longo prazo, agrupando os programas (mesociclos); dentro de cada programa, o microciclo
+  semanal (A a D) e as sessões.
+- [ ] **Metas de força por exercício:** uma carga ou reps alvo por exercício e quanto falta para
+  chegar lá.
+- [ ] **Avaliações físicas:** peso corporal, cintura, impulsão e alcance (com calculadora de
+  enterrada), aceleração em 10 m e teste 5x5.
+- [ ] **Trajetória de peso:** acompanhar o peso corporal ao longo do tempo, com a tendência.
 - [ ] Carga esportiva e recuperação (basquete + musculação).
 
 ## Licença
