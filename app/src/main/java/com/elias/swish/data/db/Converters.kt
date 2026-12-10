@@ -1,6 +1,7 @@
 package com.elias.swish.data.db
 
 import androidx.room.TypeConverter
+import com.elias.swish.data.ProgramStatus
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -23,4 +24,12 @@ class Converters {
 
     @TypeConverter
     fun toEpochSecond(dateTime: LocalDateTime): Long = dateTime.toEpochSecond(ZoneOffset.UTC)
+
+    /** O estado do programa pelo nome ("Active"), que continua legível olhando o banco. */
+    @TypeConverter
+    fun fromProgramStatus(status: ProgramStatus): String = status.name
+
+    @TypeConverter
+    fun toProgramStatus(value: String): ProgramStatus =
+        ProgramStatus.entries.firstOrNull { it.name == value } ?: ProgramStatus.Inactive
 }

@@ -23,19 +23,20 @@ class WorkoutReportTest {
     private fun performed(at: LocalDateTime) = plan.copy(
         performedAt = at,
         durationMinutes = 50,
+        program = "Hipertrofia ABC",
         exercises = listOf(
-            plan.exercises[0].copy(sets = listOf(WorkoutSet(SetValues(10, 42.5), done = SetValues(8, 45.0)))),
+            plan.exercises[0].copy(sets = listOf(WorkoutSet(SetValues(10, 42.5), done = SetValues(8, 45.0, rir = 4)))),
             plan.exercises[1], // pulado
             plan.exercises[2].copy(sets = listOf(WorkoutSet(SetValues(seconds = 45), done = SetValues(seconds = 40)))),
         ),
     )
 
-    private fun lines(csv: String) = csv.removePrefix("﻿").removeSuffix("\r\n").split("\r\n")
+    private fun lines(csv: String) = csv.removePrefix("\uFEFF").removeSuffix("\r\n").split("\r\n")
 
     @Test
     fun comecaComBomECabecalho() {
         val csv = WorkoutReport.csv(emptyList(), emptyList())
-        assertTrue(csv.startsWith("﻿"))
+        assertTrue(csv.startsWith("\uFEFF"))
         assertEquals(listOf(WorkoutReport.HEADER.joinToString(";")), lines(csv))
     }
 
@@ -43,24 +44,30 @@ class WorkoutReportTest {
     fun umaLinhaPorSerieComPlanoEFeito() {
         val older = performed(LocalDateTime.of(2026, 11, 3, 7, 5))
         val newer = performed(LocalDateTime.of(2026, 11, 20, 18, 30))
-        val rows = lines(WorkoutReport.csv(listOf(plan), listOf(newer, older)))
+        val rows = lines(WorkoutReport.csv(listOf(plan.copy(program = "Hipertrofia ABC")), listOf(newer, older)))
 
         assertEquals(1 + 3 + 3 + 3, rows.size)
         assertEquals(
-            "Cadastrado;\"Treino A; peito\";A;seg · qui;;;;\"Supino \"\"reto\"\"\";reps e peso;1;10;42,5;;;;;",
+            "Cadastrado;Hipertrofia ABC;\"Treino A; peito\";A;seg · qui;;;;\"Supino \"\"reto\"\"\";reps e peso;1;10;42,5;;;;;;",
             rows[1],
         )
-        assertEquals("Cadastrado;\"Treino A; peito\";A;seg · qui;;;;Flexão;reps (peso do corpo);1;15;;;;;;", rows[2])
-        assertEquals("Cadastrado;\"Treino A; peito\";A;seg · qui;;;;Prancha;tempo;1;;;45;;;;", rows[3])
+        assertEquals("Cadastrado;Hipertrofia ABC;\"Treino A; peito\";A;seg · qui;;;;Flexão;reps (peso do corpo);1;15;;;;;;;", rows[2])
+        assertEquals("Cadastrado;Hipertrofia ABC;\"Treino A; peito\";A;seg · qui;;;;Prancha;tempo;1;;;45;;;;;", rows[3])
 
-        // Feitos do mais antigo ao mais recente.
+        // Feitos do mais antigo ao mais recente, com o RIR anotado na última coluna (4 = "4+").
         assertEquals(
-            "Feito;\"Treino A; peito\";A;seg · qui;03/11/2026;07:05;50;\"Supino \"\"reto\"\"\";reps e peso;1;10;42,5;;8;45;;360",
+            "Feito;Hipertrofia ABC;\"Treino A; peito\";A;seg · qui;03/11/2026;07:05;50;\"Supino \"\"reto\"\"\";reps e peso;1;10;42,5;;8;45;;360;4+",
             rows[4],
         )
-        assertEquals("Feito;\"Treino A; peito\";A;seg · qui;03/11/2026;07:05;50;Flexão;reps (peso do corpo);1;15;;;;;;", rows[5])
-        assertEquals("Feito;\"Treino A; peito\";A;seg · qui;03/11/2026;07:05;50;Prancha;tempo;1;;;45;;;40;", rows[6])
-        assertTrue(rows[7].startsWith("Feito;\"Treino A; peito\";A;seg · qui;20/11/2026;18:30;"))
+        assertEquals("Feito;Hipertrofia ABC;\"Treino A; peito\";A;seg · qui;03/11/2026;07:05;50;Flexão;reps (peso do corpo);1;15;;;;;;;", rows[5])
+        assertEquals("Feito;Hipertrofia ABC;\"Treino A; peito\";A;seg · qui;03/11/2026;07:05;50;Prancha;tempo;1;;;45;;;40;;", rows[6])
+        assertTrue(rows[7].startsWith("Feito;Hipertrofia ABC;\"Treino A; peito\";A;seg · qui;20/11/2026;18:30;"))
+    }
+
+    @Test
+    fun semProgramaAColunaFicaVazia() {
+        val rows = lines(WorkoutReport.csv(listOf(plan), emptyList()))
+        assertTrue(rows[1].startsWith("Cadastrado;;\"Treino A; peito\";"))
     }
 
     @Test

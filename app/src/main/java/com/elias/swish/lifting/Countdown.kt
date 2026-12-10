@@ -14,10 +14,18 @@ sealed interface Countdown {
 
     fun remainingMillis(now: Long): Long = (endsAt - now).coerceAtLeast(0)
 
-    /** Descanso entre séries. Começa sozinho ao marcar uma série. */
-    data class Rest(override val endsAt: Long, override val totalSeconds: Int) : Countdown {
+    /**
+     * Descanso entre séries. Começa sozinho ao marcar uma série. Quando a série marcada é de
+     * reps, [rirExercise] e [rirSet] dizem qual é, para o descanso perguntar o RIR dela.
+     */
+    data class Rest(
+        override val endsAt: Long,
+        override val totalSeconds: Int,
+        val rirExercise: Int? = null,
+        val rirSet: Int? = null,
+    ) : Countdown {
         /** +15 s ou −15 s. Nunca termina em menos de 1 s a partir de agora. */
-        fun adjust(deltaSeconds: Int, now: Long): Rest = Rest(
+        fun adjust(deltaSeconds: Int, now: Long): Rest = copy(
             endsAt = max(now + 1_000, endsAt + deltaSeconds * 1_000L),
             totalSeconds = max(1, totalSeconds + deltaSeconds),
         )

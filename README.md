@@ -4,8 +4,8 @@ App Android para treinar. Tem duas abas:
 
 - **Arremesso:** filma o treino de arremesso de basquete, conta sozinho quantos arremessos e
   quantas cestas você fez e guarda as estatísticas de cada treino.
-- **Musculação:** roda treinos de academia montados no GPT e importados como JSON, com
-  séries, descanso automático e exercícios por tempo.
+- **Musculação:** roda programas de academia (treinos A, B, C...) montados no GPT e importados
+  como JSON, com séries, descanso automático, exercícios por tempo, RIR e histórico por exercício.
 
 Tudo roda no próprio celular: a detecção da bola, a contagem e o banco de dados. Não há
 servidor, conta ou custo mensal. A internet só é usada para buscar o "Como fazer" dos
@@ -40,37 +40,52 @@ exercícios na [wger](https://wger.de).
 
 ### Musculação
 
-- **Treinos importados:** você gera o treino no GPT e cola o JSON no app (veja
-  [Como colocar um treino de musculação](#como-colocar-um-treino-de-musculação)).
+- **Programas:** um programa junta os treinos de uma fase (A, B, C), como "Hipertrofia ABC –
+  dezembro". Você gera o programa inteiro no GPT e cola um JSON só (veja
+  [Como colocar um programa de musculação](#como-colocar-um-programa-de-musculação)). Só um
+  programa fica ativo: é ele que aparece em Treinos e monta a Agenda. Em **Programas** (no
+  cartão do topo de Treinos, com o período e as sessões feitas) dá para ativar outro, renomear, exportar o JSON, arquivar e apagar.
+  Apagar um programa tira os treinos dele, mas **nunca** os treinos já feitos: cada treino feito
+  guarda a foto do que foi feito naquele dia e o nome do programa da época.
 - **Séries com reps e peso:** botões − e + (1 rep, 2,5 kg) ou toque no número para digitar.
   Séries diferentes no mesmo exercício são permitidas (pirâmide).
 - **Descanso automático:** marcar a série começa o descanso em tela cheia, com −15 s, +15 s e
   Pular descanso. Bipe no fim.
 - **Exercícios por tempo:** prancha e outras isometrias começam com 3 s de "Prepare-se" e
   depois contam o "Segura!". Dá para parar antes e marcar o tempo que você segurou.
+- **RIR:** depois de cada série de reps, o descanso pergunta "Quantas reps ainda sobravam?",
+  com 0 (falha), 1 (muito difícil), 2 (difícil, mas controlado), 3 (moderado) e 4+ (fácil). É opcional: dá para ignorar, e para anotar ou corrigir depois
+  tocando no "RIR?" da série feita. O RIR aparece no resumo, no histórico, no JSON exportado e
+  no relatório.
 - **Avanço manual:** o app nunca troca de exercício sozinho. Anterior, Pular/Próximo e um chip
   por exercício para ir direto a qualquer um.
 - **Como fazer:** imagem, músculos, equipamento e passo a passo vindos da wger. Fica guardado
   no celular depois da primeira vez.
-- **Resumo e exportação:** minutos, séries, volume (reps × peso) e o que foi feito em cada
-  exercício. Exporta o JSON com o que você fez, pelo compartilhar do Android ou num arquivo.
-- **Editar e apagar:** o ⋮ de cada treino abre Editar e Apagar; em Feitos, Apagar.
+- **Resumo e exportação:** minutos, séries, volume (reps × peso), o programa e o que foi feito
+  em cada exercício (com o RIR). Exporta o JSON com o que você fez, pelo compartilhar do Android
+  ou num arquivo.
+- **Editar e apagar:** o ⋮ de cada treino abre Editar e Apagar; em Feitos, Apagar. Editar um
+  treino não muda os treinos já feitos com ele.
 - **Feitos:** lista dos treinos terminados; tocar abre o resumo.
-- **Gráficos de evolução** (no topo de Feitos): total de treinos e de volume, o volume dos
-  últimos 7 treinos e a evolução de um exercício escolhido nos chips. Com peso, o gráfico mostra
-  a maior carga de cada treino; peso do corpo mostra as reps da melhor série; isometria, os
-  segundos. Exercícios com o mesmo nome em treinos diferentes somam no mesmo gráfico.
-- **Relatório:** o botão Relatório, no topo da aba, exporta um CSV com os treinos cadastrados e
-  todos os treinos feitos, uma linha por série (plano e feito lado a lado, com o volume). Abre
-  no Excel e no Google Planilhas; a coluna Tipo separa Cadastrado de Feito. Compartilhar manda o
-  arquivo (WhatsApp, Drive, e-mail); Salvar arquivo grava onde você escolher.
+- **Gráficos e histórico por exercício** (no topo de Feitos): total de treinos e de volume, o
+  volume dos últimos 7 treinos e a evolução de um exercício escolhido nos chips. Um segundo
+  grupo de chips troca a medida: **Carga** (maior peso do treino), **Reps** (melhor série),
+  **Volume** (reps × peso do exercício), **RIR** (média do treino) ou **Tempo** (isometria).
+  Embaixo, o histórico do exercício treino a treino, do mais recente ao mais antigo: data,
+  treino, programa, cada série (`10×40 r2` = 10 reps com 40 kg e RIR 2), volume e RIR médio.
+  Exercícios com o mesmo nome em treinos ou programas diferentes somam no mesmo histórico.
+- **Relatório:** o botão Relatório, no topo da aba, exporta um CSV com os treinos cadastrados
+  (de todos os programas) e todos os treinos feitos, uma linha por série (plano e feito lado a
+  lado, com o volume e o RIR). Abre no Excel e no Google Planilhas; a coluna Tipo separa
+  Cadastrado de Feito e a coluna Programa separa os programas. Compartilhar manda o arquivo
+  (WhatsApp, Drive, e-mail); Salvar arquivo grava onde você escolher.
 - **Ordem e dias:** cada treino tem a letra da divisão (A, B, C) e os dias fixos da semana,
   no JSON ou na edição. A lista segue a ordem.
 
 ### Agenda
 
-- **Semana:** segunda a domingo, com o que está marcado em cada dia (treinos de musculação e
-  Arremesso) e o que já foi feito. Hoje, tocar num item que falta começa esse treino.
+- **Semana:** segunda a domingo, com o que está marcado em cada dia (os treinos do programa
+  ativo e o Arremesso) e o que já foi feito. Hoje, tocar num item que falta começa esse treino.
 - **Ofensiva:** quantos dias planejados seguidos você cumpriu, e o recorde. Conta só os dias
   com treino marcado: se você marcou 3 dias na semana, só esses 3 contam. Um dia vale quando
   tudo dele foi feito; na musculação vale qualquer treino (era o A e você fez o B, conta).
@@ -100,26 +115,32 @@ CameraX ──quadro──▶ FrameAnalyzer ──▶ YoloDetector (LiteRT)
 A explicação completa, com os parâmetros e as limitações, está em
 [`docs/deteccao-e-contagem.md`](docs/deteccao-e-contagem.md).
 
-## Como colocar um treino de musculação
+## Como colocar um programa de musculação
 
-O app não tem editor de treino. Quem monta o treino é o GPT (ou outra IA), e o app importa o
-resultado. O caminho é este:
+Quem monta o programa é o GPT (ou outra IA), e o app importa o resultado. Depois de importado,
+dá para ajustar tudo no próprio app (veja abaixo). O caminho é este:
 
 1. No app, abra a aba **Musculação**, toque em **Importar JSON** e depois em **Copiar pedido
    para o GPT**. Ou copie o pedido abaixo.
-2. No GPT, cole o pedido e escreva embaixo o que você quer. Por exemplo: "Treino A de peito,
-   ombro e tríceps, 4 exercícios, nível intermediário, cargas para quem faz supino com 40 kg".
+2. No GPT, cole o pedido e escreva embaixo o que você quer. Por exemplo: "Programa ABC de
+   hipertrofia, nível intermediário, posso treinar seg, ter, qui e sex, cargas para quem faz
+   supino com 40 kg".
 3. Copie a resposta inteira do GPT. Se ele escrever algo antes ou depois do JSON, ou puser o
    JSON entre crases, tudo bem: o app pega só o trecho do primeiro `{` ao último `}`.
-4. Volte ao app, toque em **Colar** e depois em **Importar**. Se tiver algum erro, o app diz
-   onde, por exemplo `Exercício 2 ("Supino"), série 3: falta "reps".` Peça ao GPT para
+4. Volte ao app, toque em **Colar** e depois em **Importar**. O programa entra com todos os
+   treinos, já nos dias da semana, e vira o programa ativo. O programa que estava ativo fica
+   guardado em **Programas**. Se tiver algum erro, o app diz onde, por exemplo
+   `Treino 2 ("Treino B"): Exercício 2 ("Remada"), série 3: falta "reps".` Peça ao GPT para
    corrigir, ou corrija no próprio campo.
-5. Para vários treinos (A, B, C), repita: um JSON por treino.
+
+Um treino avulso no formato antigo (`swish-treino/1`) também é aceito: ele entra no programa
+ativo. Sem nenhum programa, o app cria "Meu programa" para ele.
 
 Para mudar um treino depois de importado, toque no ⋮ do cartão e escolha **Editar**: dá
 para trocar nome, descanso, ordem, dias da semana e tipo dos exercícios, peso do corpo, séries,
-reps, peso e tempo. No mesmo menu, **Apagar** tira o treino da lista. Em Feitos, o ⋮ apaga um
-treino feito.
+reps, peso e tempo. No mesmo menu, **Apagar** tira o treino do programa. Em Feitos, o ⋮ apaga um
+treino feito. Para trocar, renomear, arquivar ou apagar o programa inteiro, toque em
+**Programas** no cartão do topo de Treinos.
 
 Os dias do Arremesso não vêm de JSON: escolha no cartão **Dias de arremesso**, na tela inicial
 da aba Arremesso.
@@ -130,38 +151,61 @@ O mesmo texto está em `app/src/main/java/com/elias/swish/lifting/GptPrompt.kt`.
 mude o outro.
 
 ```text
-Monte meu treino e responda SÓ com um JSON neste formato, sem texto antes ou depois:
+Monte meu programa de treino e responda SÓ com um JSON neste formato, sem texto antes ou depois:
 
 {
-  "formato": "swish-treino/1",
-  "nome": "Treino A – ...",
-  "ordem": "A",
-  "dias": ["seg", "qui"],
-  "descanso_padrao_s": 90,
-  "exercicios": [
+  "formato": "swish-programa/1",
+  "nome": "Hipertrofia ABC – ...",
+  "objetivo": "hipertrofia",
+  "duracao_semanas": 4,
+  "dias_disponiveis": ["seg", "ter", "qui", "sex"],
+  "treinos": [
     {
-      "nome": "nome do exercício em português",
-      "busca": "nome do exercício em inglês",
-      "tipo": "reps",
-      "descanso_s": 90,
-      "series": [ { "reps": 10, "peso_kg": 40 } ],
-      "obs": "dica curta (opcional)"
+      "nome": "Treino A – ...",
+      "ordem": "A",
+      "dias": ["seg", "qui"],
+      "descanso_padrao_s": 90,
+      "exercicios": [
+        {
+          "nome": "nome do exercício em português",
+          "busca": "nome do exercício em inglês",
+          "tipo": "reps",
+          "descanso_s": 90,
+          "series": [ { "reps": 10, "peso_kg": 40 } ],
+          "obs": "dica curta (opcional)"
+        }
+      ]
     }
   ]
 }
 
 Regras:
+- Um objeto em "treinos" para cada treino da divisão (A, B, C...), todos no mesmo JSON.
+- "ordem" é a letra do treino na divisão. O app faz os treinos nessa ordem.
+- "dias" são os dias da semana de cada treino: "seg", "ter", "qua", "qui", "sex", "sab", "dom". Distribua os treinos pelos dias que eu disser que posso treinar. Se não puser "dias" em nenhum treino, o app distribui sozinho pelos "dias_disponiveis", em rodízio.
 - "tipo" é "reps" (repetições e peso) ou "tempo" (isometria, como prancha).
 - Para "tempo", cada série é { "tempo_s": 45 }.
 - Uma entrada em "series" para cada série. Séries com reps ou peso diferentes são permitidas.
 - "peso_kg": null quando for peso do corpo.
 - "busca" é o nome mais comum do exercício em inglês (ex.: "bench press").
-- "ordem" é a letra do treino na divisão (A, B, C...). O app faz os treinos nessa ordem.
-- "dias" são os dias da semana desse treino: "seg", "ter", "qua", "qui", "sex", "sab", "dom". Distribua os treinos da divisão pelos dias que eu disser que posso treinar.
-- Um treino por JSON. Se forem vários treinos (A, B, C), mande um JSON separado para cada.
+- "objetivo", "duracao_semanas" e "dias_disponiveis" são opcionais.
+- Se eu mandar treinos feitos exportados pelo app, cada série traz "feito" com o que fiz e, às vezes, "rir" (quantas reps ainda sobravam: 0 = falha, 4 = 4 ou mais). Use isso para ajustar as cargas.
 ```
 
+### O formato `swish-programa/1`
+
+| Campo | Obrigatório | O que é |
+|---|---|---|
+| `formato` | não | `"swish-programa/1"`. Sem ele, o app reconhece o programa pela lista `treinos`. |
+| `nome` | sim | Nome do programa. |
+| `objetivo` | não | Texto livre, aparece embaixo do nome ("hipertrofia", "força"...). |
+| `duracao_semanas` | não | Duração do ciclo. O cartão do programa ativo mostra o período, como "10 dez. – 7 jan. · 4 semanas". |
+| `dias_disponiveis` | não | Dias em que você pode treinar, como `["seg", "ter", "qui", "sex"]`. Só é usado se nenhum treino tiver `dias`: aí o app distribui os treinos em rodízio, na ordem da divisão (A, B, C e seg a sex vira seg A, ter B, qua C, qui A, sex B). Treinos que sobrarem ficam sem dia. |
+| `treinos` | sim | Lista com pelo menos um treino, cada um no formato `swish-treino/1` abaixo (o `formato` de cada treino não é preciso). Se nenhum treino tiver `ordem`, eles ganham A, B, C na ordem da lista. |
+
 ### O formato `swish-treino/1`
+
+É o formato de cada treino dentro do programa, e também o de um treino avulso.
 
 | Campo | Obrigatório | O que é |
 |---|---|---|
@@ -186,16 +230,24 @@ Detalhes:
 
 ### O que sai na exportação
 
-No resumo, **Compartilhar** e **Salvar arquivo** exportam o mesmo formato, com três campos a
-mais:
+No resumo, **Compartilhar** e **Salvar arquivo** exportam o treino feito no formato
+`swish-treino/1`, com estes campos a mais:
 
 - `executado_em`: data e hora de início, como `"2026-10-29T18:30"`;
 - `duracao_min`: duração em minutos;
+- `programa`: o nome do programa em que o treino foi feito;
 - `feito` em cada série: o que você fez de verdade (`{ "reps": 8, "peso_kg": 42.5 }` ou
-  `{ "tempo_s": 38 }`), ou `null` se a série foi pulada.
+  `{ "tempo_s": 38 }`), ou `null` se a série foi pulada;
+- `rir` dentro do `feito` (opcional, só em séries de reps): quantas reps ainda sobravam, de 0
+  (falha) a 4 (4 ou mais), como `{ "reps": 8, "peso_kg": 42.5, "rir": 1 }`. Só aparece se você
+  anotou.
 
 Dá para mandar esse arquivo de volta para o GPT e pedir o próximo treino com base no que você
 fez. Também dá para importá-lo de novo no app: ele volta como plano, sem os campos acima.
+
+Em **Programas**, o ⋮ de cada programa tem **Exportar JSON**, que gera o programa inteiro no
+formato `swish-programa/1` (só os planos, sem o que foi feito), pronto para importar de novo ou
+para pedir ajustes ao GPT.
 
 ## Tecnologias
 
@@ -257,10 +309,10 @@ Mais detalhes em [`tools/README.md`](tools/README.md).
 
 ```
 app/src/main/java/com/elias/swish/
-├── data/            Treinos salvos (entidades), números agregados, cache da wger
+├── data/            Programas e treinos salvos (entidades), números agregados, cache da wger
 │   └── db/          Banco Room: database, DAOs, migração e conversores
 ├── detection/       Detector YOLO (LiteRT), análise de quadros, caixas e região de análise
-├── lifting/         Musculação: modelo do treino, JSON, treino em andamento, cronômetros, wger
+├── lifting/         Musculação: modelo do treino, JSON do treino e do programa, treino em andamento, cronômetros, estatísticas, relatório, wger
 ├── schedule/        Agenda: dias da semana, semana planejada e ofensiva
 ├── training/        Contador de arremessos e a regra de contagem (ShotTracker)
 └── ui/
@@ -268,7 +320,7 @@ app/src/main/java/com/elias/swish/
     ├── camera/      Prévia da câmera, permissão, desenho das detecções
     ├── components/  Peças reutilizáveis: cartões, botões, área da câmera, dias da semana
     ├── format/      Formatação de datas, tempo e números
-    ├── lifting/     Telas da Musculação: lista, importar, treino, descanso, resumo, como fazer
+    ├── lifting/     Telas da Musculação: lista, programas, importar, treino, descanso e RIR, resumo, gráficos, como fazer
     ├── screens/     Arremesso: Início, Histórico, Preparar câmera, Gravando, Resumo
     └── theme/       Cores e tipografia
 app/src/test/        Testes da lógica (contagem, JSON dos treinos, séries, cronômetros, wger)
@@ -286,8 +338,12 @@ Os testes cobrem a lógica que não depende do Android:
 - **Contador:** porcentagem, maior sequência e desfazer.
 - **Botões físicos:** 1, 2 e 3 cliques do volume/controle de selfie, "segurar" no celular, botões de fone.
 - **Coordenadas:** sobreposição de caixas, região de análise e conversão entre imagem e tela.
-- **JSON dos treinos:** leitura do formato, mensagens de erro, ida e volta da exportação e volume.
-- **Treino em andamento:** ajustes das séries, marcar e desmarcar, descanso ±15 s, isometria.
+- **JSON dos treinos e programas:** leitura dos dois formatos, mensagens de erro apontando o
+  treino, o exercício e a série, distribuição pelos dias disponíveis, ida e volta da exportação
+  (com RIR e programa) e volume.
+- **Treino em andamento:** ajustes das séries, marcar e desmarcar, RIR, descanso ±15 s, isometria.
+- **Histórico e relatório:** carga, reps, volume e RIR por exercício ao longo dos treinos, e as
+  colunas do CSV.
 - **wger:** escolha do exercício certo na busca, português antes de inglês, limpeza do HTML.
 - **Agenda:** dias planejados, qual treino feito marca qual planejado, ofensiva e recorde.
 
@@ -298,6 +354,24 @@ Os testes cobrem a lógica que não depende do Android:
 - [ ] Treinar um modelo próprio com bola, aro e tabela, para não precisar marcar o aro.
 - [ ] Posição de cada arremesso na quadra e aproveitamento por zona.
 - [x] Musculação: gráfico de carga por exercício ao longo das semanas.
+- [x] Musculação: programas (A/B/C juntos), importação do programa inteiro, RIR e histórico por exercício.
+- [ ] Musculação: trocar exercício durante o treino, exercícios unilaterais, tempo sob tensão,
+  avaliações físicas.
+- [ ] Musculação: **treinos opcionais com dias flexíveis.** Hoje dá para deixar um treino (como o
+  D) sem dia, mas a ideia é poder escrever no JSON algo como:
+
+  ```json
+  { "ordem": "D", "opcional": true, "dias_flexiveis": ["qui", "sab"], "frequencia_semanal": 1 }
+  ```
+
+  Comportamento esperado: o treino pode ser feito em qualquer um dos dias flexíveis; a meta da
+  semana fica cumprida depois de `frequencia_semanal` execuções; e, se não for feito, não
+  quebra a ofensiva.
+- [ ] Musculação: **unilateralidade no JSON e no volume.** Hoje um exercício unilateral é
+  registrado com o total dos dois lados (16 reps para 8 de cada lado), o que funciona no treino
+  mas distorce a comparação de volume. Falta diferenciar reps por lado, carga por halter e carga
+  total.
+- [ ] Carga esportiva e recuperação (basquete + musculação).
 
 ## Licença
 

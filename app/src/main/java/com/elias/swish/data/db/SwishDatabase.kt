@@ -7,6 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.elias.swish.data.SavedProgram
 import com.elias.swish.data.SavedWorkout
 import com.elias.swish.data.TrainingSession
 import com.elias.swish.data.WorkoutLog
@@ -18,10 +19,11 @@ import com.elias.swish.data.WorkoutLog
  * Versões:
  * 1. Treinos de arremesso.
  * 2. Musculação: planos importados (workouts) e treinos feitos (workout_logs).
+ * 3. Programas (programs): cada plano ganha o programId; cada treino feito, o programa da época.
  */
 @Database(
-    entities = [TrainingSession::class, SavedWorkout::class, WorkoutLog::class],
-    version = 2,
+    entities = [TrainingSession::class, SavedWorkout::class, WorkoutLog::class, SavedProgram::class],
+    version = 3,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -53,11 +55,41 @@ abstract class SwishDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Cria a tabela de programas sem perder nada. Se já havia treinos, eles viram o programa
+         * "Meu programa", ativo, e os treinos feitos até aqui ficam marcados como desse programa.
+         * Sem treinos, não cria programa nenhum: o primeiro nasce na primeira importação.
+         * As colunas novas são todas opcionais, então nenhuma linha antiga precisa ser reescrita.
+         */
+        internal val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_2_3_SQL.forEach(db::execSQL)
+            }
+        }
+
+        /** O SQL da migração 2 → 3, separado para dar para conferir fora do Android. */
+        internal val MIGRATION_2_3_SQL = listOf(
+            "CREATE TABLE IF NOT EXISTS `programs` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `notes` TEXT, " +
+                "`status` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `weeks` INTEGER)",
+            "ALTER TABLE `workouts` ADD COLUMN `programId` INTEGER",
+            "ALTER TABLE `workout_logs` ADD COLUMN `programId` INTEGER",
+            "ALTER TABLE `workout_logs` ADD COLUMN `programName` TEXT",
+            // Sem agregação no SELECT de fora: com a tabela vazia, nenhuma linha é inserida.
+            "INSERT INTO `programs` (`name`, `notes`, `status`, `createdAt`) " +
+                "SELECT 'Meu programa', NULL, 'Active', (SELECT MIN(`importedAt`) FROM `workouts`) " +
+                "WHERE EXISTS (SELECT 1 FROM `workouts`)",
+            "UPDATE `workouts` SET `programId` = (SELECT MIN(`id`) FROM `programs`)",
+            "UPDATE `workout_logs` SET `programId` = (SELECT MIN(`id`) FROM `programs`), " +
+                "`programName` = (SELECT `name` FROM `programs` ORDER BY `id` LIMIT 1) " +
+                "WHERE EXISTS (SELECT 1 FROM `programs`)",
+        )
+
         /** Uma única conexão para o app inteiro. */
         fun get(context: Context): SwishDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(context.applicationContext, SwishDatabase::class.java, "swish.db")
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }

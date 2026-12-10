@@ -23,14 +23,14 @@ object WorkoutReport {
     private const val DONE = "Feito"
 
     val HEADER = listOf(
-        "Tipo", "Treino", "Ordem", "Dias", "Data", "Hora", "Duração (min)",
+        "Tipo", "Programa", "Treino", "Ordem", "Dias", "Data", "Hora", "Duração (min)",
         "Exercício", "Medida", "Série",
         "Reps (plano)", "Peso kg (plano)", "Tempo s (plano)",
-        "Reps (feito)", "Peso kg (feito)", "Tempo s (feito)", "Volume kg (feito)",
+        "Reps (feito)", "Peso kg (feito)", "Tempo s (feito)", "Volume kg (feito)", "RIR (feito)",
     )
 
     /**
-     * [plans] na ordem da lista do app; [logs] em qualquer ordem (saem do mais antigo ao
+     * [plans] na ordem da lista do app, com [Workout.program] preenchido com o programa de cada um; [logs] em qualquer ordem (saem do mais antigo ao
      * mais recente, a ordem natural de uma planilha).
      */
     fun csv(plans: List<Workout>, logs: List<Workout>): String {
@@ -49,6 +49,7 @@ object WorkoutReport {
         val at: LocalDateTime? = workout.performedAt
         val head = listOf(
             kind,
+            workout.program.orEmpty(),
             workout.name,
             workout.order.orEmpty(),
             Weekdays.summary(workout.days),
@@ -59,7 +60,7 @@ object WorkoutReport {
         return workout.exercises.flatMap { e ->
             e.sets.mapIndexed { i, set ->
                 head + listOf(e.name, measure(e, set), "${i + 1}") + values(e.type, set.target) +
-                    values(e.type, set.done) + volume(e.type, set.done)
+                    values(e.type, set.done) + volume(e.type, set.done) + rir(e.type, set.done)
             }
         }
     }
@@ -79,6 +80,10 @@ object WorkoutReport {
 
     private fun volume(type: ExerciseType, done: SetValues?): String =
         if (type != ExerciseType.Reps || done?.weightKg == null) "" else number(done.reps * done.weightKg)
+
+    /** O RIR anotado ("0" a "4+"), só nas séries de reps feitas. */
+    private fun rir(type: ExerciseType, done: SetValues?): String =
+        done?.rir?.takeIf { type == ExerciseType.Reps }?.let(::rirLabel).orEmpty()
 
     /** 40.0 → "40"; 42.5 → "42,5" (vírgula decimal, como a planilha em português espera). */
     private fun number(value: Double): String {

@@ -111,7 +111,7 @@ class WorkoutJsonTest {
             error("""{"nome": "X", "exercicios": [ """),
         )
         assertEquals(
-            "Mande um treino por vez (um objeto com \"nome\" e \"exercicios\").",
+            "Mande um treino por vez, ou vários dentro de um programa (formato \"swish-programa/1\", com a lista \"treinos\").",
             error("""[{"nome":"A"},{"nome":"B"}]"""),
         )
         assertEquals("Falta o campo \"nome\" do treino.", error("""{"exercicios":[]}"""))

@@ -30,6 +30,7 @@ import com.elias.swish.lifting.SetValues
 import com.elias.swish.lifting.Workout
 import com.elias.swish.lifting.WorkoutJson
 import com.elias.swish.lifting.WorkoutSet
+import com.elias.swish.lifting.rirLabel
 import com.elias.swish.ui.components.PrimaryButton
 import com.elias.swish.ui.components.SecondaryButton
 import com.elias.swish.ui.components.SectionLabel
@@ -75,6 +76,9 @@ fun WorkoutSummaryScreen(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SectionLabel(workout.performedAt?.let(::performedLabel) ?: "Treino feito")
                 Text(workout.name, style = MaterialTheme.typography.headlineLarge)
+                workout.program?.let {
+                    Text("Programa: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatTile("${workout.durationMinutes ?: 0}", "minutos", Modifier.weight(1f))
@@ -156,10 +160,15 @@ private fun ExerciseLine(exercise: Exercise) {
     }
 }
 
-private fun setLabel(type: ExerciseType, v: SetValues): String = when {
-    type == ExerciseType.Time -> "${v.seconds} s"
-    v.weightKg == null -> "${v.reps}×corpo"
-    else -> "${v.reps}×${formatKg(v.weightKg)}"
+/** "10×40", "12×corpo", "45 s"; com RIR anotado, "10×40 (RIR 2)". */
+private fun setLabel(type: ExerciseType, v: SetValues): String {
+    val base = when {
+        type == ExerciseType.Time -> "${v.seconds} s"
+        v.weightKg == null -> "${v.reps}×corpo"
+        else -> "${v.reps}×${formatKg(v.weightKg)}"
+    }
+    val rir = v.rir?.takeIf { type == ExerciseType.Reps }?.let { " (RIR ${rirLabel(it)})" }.orEmpty()
+    return base + rir
 }
 
 /** "swish-2026-10-29-treino-a-peito-ombro-e-triceps.json" */

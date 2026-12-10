@@ -23,24 +23,29 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import com.elias.swish.lifting.GPT_PROMPT
-import com.elias.swish.lifting.WorkoutParseResult
+import com.elias.swish.lifting.ImportParseResult
 import com.elias.swish.ui.components.PrimaryButton
 import com.elias.swish.ui.components.SecondaryButton
 import com.elias.swish.ui.components.SectionLabel
 
 /**
- * Folha que sobe de baixo para importar um treino: copiar o pedido para o GPT, colar o JSON
- * que ele devolver e importar. Se o JSON tiver erro, a mensagem aparece embaixo do campo.
+ * Folha que sobe de baixo para importar: copiar o pedido para o GPT, colar o JSON que ele
+ * devolver e importar. Aceita um programa inteiro ("swish-programa/1", vira o programa ativo)
+ * ou um treino só ("swish-treino/1", entra no programa ativo). Se o JSON tiver erro, a
+ * mensagem aparece embaixo do campo.
  */
 // LocalClipboardManager é a API de área de transferência desta versão do Compose.
 // Nas versões mais novas ela vira LocalClipboard; se o Android Studio avisar, é só isso.
 @Suppress("DEPRECATION")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ImportSheet(onImport: (String) -> WorkoutParseResult, onDismiss: () -> Unit) {
+fun ImportSheet(onImport: (String) -> ImportParseResult, activeProgram: String?, onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
 
     var text by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
@@ -58,10 +63,12 @@ fun ImportSheet(onImport: (String) -> WorkoutParseResult, onDismiss: () -> Unit)
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SectionLabel("Importar")
-            Text("Colar treino do GPT", style = MaterialTheme.typography.headlineMedium)
+            Text("Colar programa do GPT", style = MaterialTheme.typography.headlineMedium)
             Text(
-                "Copie o pedido, mande no GPT junto com o que você quer treinar e cole aqui o JSON " +
-                    "que ele devolver. Se vier texto antes ou depois, tudo bem: o app pega só o JSON.",
+                "Copie o pedido, mande no GPT junto com o que você quer treinar e os dias que pode ir, " +
+                    "e cole aqui o JSON que ele devolver. Se vier texto antes ou depois, tudo bem: o app pega só o JSON. " +
+                    "Um programa novo vira o programa ativo; um treino avulso entra no programa " +
+                    (activeProgram?.let { "\"$it\"." } ?: "ativo."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -80,7 +87,7 @@ fun ImportSheet(onImport: (String) -> WorkoutParseResult, onDismiss: () -> Unit)
                     error = null
                 },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("{ \"formato\": \"swish-treino/1\", \"nome\": \"...\", \"exercicios\": [ ... ] }") },
+                placeholder = { Text("{ \"formato\": \"swish-programa/1\", \"nome\": \"...\", \"treinos\": [ ... ] }") },
                 textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                 minLines = 6,
                 maxLines = 12,
@@ -103,8 +110,20 @@ fun ImportSheet(onImport: (String) -> WorkoutParseResult, onDismiss: () -> Unit)
                     "Importar",
                     onClick = {
                         when (val result = onImport(text)) {
-                            is WorkoutParseResult.Ok -> onDismiss()
-                            is WorkoutParseResult.Error -> error = result.message
+                            is ImportParseResult.Program -> {
+                                val n = result.plan.workouts.size
+                                Toast.makeText(
+                                    context,
+                                    "Programa \"${result.plan.name}\" importado e ativo: $n ${if (n == 1) "treino" else "treinos"}",
+                                    Toast.LENGTH_LONG,
+                                ).show()
+                                onDismiss()
+                            }
+                            is ImportParseResult.Single -> {
+                                Toast.makeText(context, "\"${result.workout.name}\" importado", Toast.LENGTH_SHORT).show()
+                                onDismiss()
+                            }
+                            is ImportParseResult.Error -> error = result.message
                         }
                     },
                     modifier = Modifier.weight(1f),

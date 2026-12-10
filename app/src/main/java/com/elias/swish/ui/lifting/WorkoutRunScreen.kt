@@ -51,6 +51,7 @@ import com.elias.swish.lifting.SetValues
 import com.elias.swish.lifting.Workout
 import com.elias.swish.lifting.WorkoutRun
 import com.elias.swish.lifting.WorkoutSet
+import com.elias.swish.lifting.rirLabel
 import com.elias.swish.ui.components.PctBar
 import com.elias.swish.ui.components.PrimaryButton
 import com.elias.swish.ui.components.SecondaryButton
@@ -78,6 +79,7 @@ fun WorkoutRunScreen(
     onAdjustRest: (Int) -> Unit,
     onDismissCountdown: () -> Unit,
     onStopHold: () -> Unit,
+    onRir: (exercise: Int, set: Int, rir: Int?) -> Unit,
     howTo: HowToState?,
     onOpenHowTo: (Exercise) -> Unit,
     onCloseHowTo: () -> Unit,
@@ -94,6 +96,7 @@ fun WorkoutRunScreen(
 
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ValueEdit?>(null) }
+    var editingRir by remember { mutableStateOf<Int?>(null) }
     // Com o cronômetro na tela, o voltar é dele (pula ou cancela).
     BackHandler(enabled = countdown == null) { confirmLeave = true }
 
@@ -127,6 +130,7 @@ fun WorkoutRunScreen(
                         onTapValue = { kind -> editing = ValueEdit(j, kind) },
                         onCheck = { onToggleSet(j) },
                         onPlay = { onStartTimedSet(j) },
+                        onTapRir = { editingRir = j },
                     )
                 }
             }
@@ -149,11 +153,26 @@ fun WorkoutRunScreen(
                 onAdjustRest = onAdjustRest,
                 onDismiss = onDismissCountdown,
                 onStopHold = onStopHold,
+                onRir = onRir,
             )
         }
     }
 
     howTo?.let { HowToSheet(it, onDismiss = onCloseHowTo) }
+
+    editingRir?.let { set ->
+        val done = exercise.sets.getOrNull(set)?.done
+        if (done == null) {
+            editingRir = null
+        } else {
+            RirDialog(
+                title = "RIR da série ${set + 1}",
+                selected = done.rir,
+                onSelect = { onRir(run.exerciseIndex, set, it) },
+                onDismiss = { editingRir = null },
+            )
+        }
+    }
 
     editing?.let { edit ->
         val current = run.draft(edit.set)
@@ -320,6 +339,7 @@ private fun SetRow(
     onTapValue: (ValueKind) -> Unit,
     onCheck: () -> Unit,
     onPlay: () -> Unit,
+    onTapRir: () -> Unit,
 ) {
     val shape = RoundedCornerShape(16.dp)
     val editable = !set.isDone
@@ -380,6 +400,19 @@ private fun SetRow(
                     modifier = Modifier.weight(1f),
                 )
             }
+        }
+        // Série de reps feita: o RIR anotado (ou "RIR?"), tocar abre para anotar ou corrigir.
+        val done = set.done
+        if (type == ExerciseType.Reps && done != null) {
+            Text(
+                done.rir?.let { "RIR ${rirLabel(it)}" } ?: "RIR?",
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClickLabel = "Anotar RIR da série $number", onClick = onTapRir)
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (done.rir == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+            )
         }
         // Reps: o check marca e desmarca. Tempo: o play começa a série; depois de feita, o check desfaz.
         val timedToStart = type == ExerciseType.Time && !set.isDone
@@ -513,6 +546,7 @@ private fun WorkoutRunPreview() {
             onAdjustRest = {},
             onDismissCountdown = {},
             onStopHold = {},
+            onRir = { _, _, _ -> },
             howTo = null,
             onOpenHowTo = {},
             onCloseHowTo = {},

@@ -2,10 +2,13 @@ package com.elias.swish.lifting
 
 import java.time.LocalDateTime
 
-/** O que o gráfico de um exercício mede: a maior carga, as reps (peso do corpo) ou o tempo segurado. */
-enum class ProgressMetric { WeightKg, Reps, Seconds }
+/**
+ * O que o gráfico de um exercício mede em cada treino: a maior carga, as reps da melhor série,
+ * o tempo da melhor série (isometria), o volume (reps × peso) ou o RIR médio das séries.
+ */
+enum class ProgressMetric { WeightKg, Reps, Seconds, VolumeKg, Rir }
 
-/** Um ponto do gráfico de um exercício: o melhor número dele num treino feito. */
+/** Um ponto do gráfico de um exercício: o número dele num treino feito. */
 data class ProgressPoint(val performedAt: LocalDateTime, val value: Double)
 
 /** A evolução de um exercício nos treinos feitos, do mais antigo ao mais recente. */
@@ -17,9 +20,51 @@ data class ExerciseProgress(val name: String, val metric: ProgressMetric, val po
 }
 
 /**
- * As contas dos gráficos da musculação, feitas sobre os treinos feitos.
+ * Um exercício num treino feito: as séries feitas dele (com o tipo de cada uma, porque o mesmo
+ * nome pode ter sido por reps num programa e por tempo em outro) e os números do dia.
+ */
+data class ExerciseSession(
+    val performedAt: LocalDateTime,
+    val workoutName: String,
+    val program: String?,
+    val sets: List<Pair<ExerciseType, SetValues>>,
+) {
+    private val repSets get() = sets.filter { it.first == ExerciseType.Reps }.map { it.second }
+    private val timeSets get() = sets.filter { it.first == ExerciseType.Time }.map { it.second }
+
+    /** A maior carga do dia, ou null se foi tudo no peso do corpo (ou por tempo). */
+    val topWeightKg: Double? get() = repSets.mapNotNull { it.weightKg }.maxOrNull()
+
+    /** As reps da melhor série, ou null sem série de reps. */
+    val bestReps: Int? get() = repSets.maxOfOrNull { it.reps }
+
+    val totalReps: Int get() = repSets.sumOf { it.reps }
+
+    /** O tempo da melhor série por tempo, ou null. */
+    val bestSeconds: Int? get() = timeSets.maxOfOrNull { it.seconds }
+
+    /** Reps × peso das séries com peso. */
+    val volumeKg: Double get() = repSets.sumOf { it.reps * (it.weightKg ?: 0.0) }
+
+    /** A média do RIR das séries em que ele foi anotado, ou null se não foi anotado em nenhuma. */
+    val averageRir: Double?
+        get() = repSets.mapNotNull { it.rir }.takeIf { it.isNotEmpty() }?.average()
+
+    /** O número do dia para [metric], ou null se não se aplica (ex.: RIR não anotado). */
+    fun value(metric: ProgressMetric): Double? = when (metric) {
+        ProgressMetric.WeightKg -> topWeightKg
+        ProgressMetric.Reps -> bestReps?.toDouble()
+        ProgressMetric.Seconds -> bestSeconds?.toDouble()
+        ProgressMetric.VolumeKg -> volumeKg.takeIf { topWeightKg != null }
+        ProgressMetric.Rir -> averageRir
+    }
+}
+
+/**
+ * As contas dos gráficos e do histórico da musculação, feitas sobre os treinos feitos.
  * Os exercícios são reconhecidos pelo nome, sem diferença de maiúsculas e espaços,
- * então o mesmo "Supino reto" no Treino A e num A importado de novo somam na mesma linha.
+ * então o mesmo "Supino reto" no Treino A e num A importado de novo (ou num programa novo)
+ * somam na mesma linha.
  */
 object LiftingStats {
 
@@ -38,42 +83,50 @@ object LiftingStats {
             .flatMap { w -> w.exercises.filter { e -> e.sets.any { it.isDone } }.map { it.name.trim() } }
             .distinctBy(::key)
 
-    /**
-     * A evolução de um exercício: um ponto por treino em que ele teve série feita.
-     * Com alguma série com peso, mede a maior carga; sem peso (peso do corpo), as reps
-     * da melhor série; por tempo, os segundos da melhor série. Null se nunca foi feito.
-     */
-    fun progress(logs: List<Workout>, exerciseName: String, limit: Int = Int.MAX_VALUE): ExerciseProgress? {
+    /** Cada treino feito em que o exercício teve série feita, do mais antigo ao mais recente. */
+    fun history(logs: List<Workout>, exerciseName: String): List<ExerciseSession> {
         val wanted = key(exerciseName)
-        val sessions = chronological(logs).mapNotNull { w ->
+        return chronological(logs).mapNotNull { w ->
             val done = w.exercises.filter { key(it.name) == wanted }
                 .flatMap { e -> e.sets.mapNotNull { it.done }.map { e.type to it } }
-            if (done.isEmpty()) null else w.performedAt!! to done
+            if (done.isEmpty()) null else ExerciseSession(w.performedAt!!, w.name, w.program, done)
         }
-        if (sessions.isEmpty()) return null
-
-        val all = sessions.flatMap { it.second }
-        val metric = when {
-            all.any { (type, v) -> type == ExerciseType.Reps && v.weightKg != null } -> ProgressMetric.WeightKg
-            all.any { (type, _) -> type == ExerciseType.Reps } -> ProgressMetric.Reps
-            else -> ProgressMetric.Seconds
-        }
-        val points = sessions.mapNotNull { (at, done) ->
-            val values = done.mapNotNull { (type, v) ->
-                when (metric) {
-                    ProgressMetric.WeightKg -> v.weightKg.takeIf { type == ExerciseType.Reps }
-                    ProgressMetric.Reps -> v.reps.toDouble().takeIf { type == ExerciseType.Reps }
-                    ProgressMetric.Seconds -> v.seconds.toDouble().takeIf { type == ExerciseType.Time }
-                }
-            }
-            values.maxOrNull()?.let { ProgressPoint(at, it) }
-        }.takeLast(limit)
-        if (points.isEmpty()) return null
-        return ExerciseProgress(exerciseNameIn(logs, wanted) ?: exerciseName.trim(), metric, points)
     }
 
-    private fun exerciseNameIn(logs: List<Workout>, wanted: String): String? =
-        exerciseNames(logs).firstOrNull { key(it) == wanted }
+    /**
+     * As medidas que fazem sentido para o exercício, a principal primeiro: com peso, carga,
+     * reps e volume; no peso do corpo, reps; por tempo, segundos. RIR entra se foi anotado
+     * em alguma série.
+     */
+    fun metrics(history: List<ExerciseSession>): List<ProgressMetric> =
+        listOf(ProgressMetric.WeightKg, ProgressMetric.Reps, ProgressMetric.Seconds, ProgressMetric.VolumeKg, ProgressMetric.Rir)
+            .filter { metric -> history.any { it.value(metric) != null } }
+
+    /**
+     * A evolução de um exercício na medida principal: com alguma série com peso, a maior
+     * carga; sem peso (peso do corpo), as reps da melhor série; por tempo, os segundos da
+     * melhor série. Null se nunca foi feito.
+     */
+    fun progress(logs: List<Workout>, exerciseName: String, limit: Int = Int.MAX_VALUE): ExerciseProgress? {
+        val history = history(logs, exerciseName)
+        val metric = metrics(history).firstOrNull() ?: return null
+        return progress(logs, exerciseName, metric, limit, history)
+    }
+
+    /** A evolução de um exercício numa medida escolhida; null se ela não se aplica a nenhum treino. */
+    fun progress(
+        logs: List<Workout>,
+        exerciseName: String,
+        metric: ProgressMetric,
+        limit: Int = Int.MAX_VALUE,
+        history: List<ExerciseSession> = history(logs, exerciseName),
+    ): ExerciseProgress? {
+        val points = history.mapNotNull { s -> s.value(metric)?.let { ProgressPoint(s.performedAt, it) } }.takeLast(limit)
+        if (points.isEmpty()) return null
+        val wanted = key(exerciseName)
+        val name = exerciseNames(logs).firstOrNull { key(it) == wanted } ?: exerciseName.trim()
+        return ExerciseProgress(name, metric, points)
+    }
 
     private fun key(name: String): String = name.trim().lowercase().replace(Regex("\\s+"), " ")
 }

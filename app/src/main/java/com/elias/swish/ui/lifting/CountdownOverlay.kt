@@ -44,7 +44,7 @@ import kotlin.math.ceil
 
 /**
  * O cronômetro em tela cheia por cima do treino: o anel laranja vai esvaziando até zero.
- * - Descanso: −15 s, +15 s e Pular descanso.
+ * - Descanso: −15 s, +15 s e Pular descanso. Depois de uma série de reps, pergunta o RIR dela.
  * - Prepare-se: 3, 2, 1 antes da série por tempo; dá para cancelar.
  * - Segura!: a série por tempo; Cancelar não marca nada, Parei aqui marca o tempo segurado.
  * O voltar do Android pula o descanso ou cancela a série.
@@ -57,6 +57,7 @@ fun CountdownOverlay(
     onAdjustRest: (Int) -> Unit,
     onDismiss: () -> Unit,
     onStopHold: () -> Unit,
+    onRir: (exercise: Int, set: Int, rir: Int?) -> Unit = { _, _, _ -> },
 ) {
     BackHandler(onBack = onDismiss)
 
@@ -114,6 +115,24 @@ fun CountdownOverlay(
 
             when (countdown) {
                 is Countdown.Rest -> {
+                    val rirExercise = countdown.rirExercise
+                    val rirSet = countdown.rirSet
+                    val doneSet = if (rirExercise != null && rirSet != null) {
+                        run.workout.exercises.getOrNull(rirExercise)?.sets?.getOrNull(rirSet)?.done
+                    } else {
+                        null
+                    }
+                    if (doneSet != null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                "$RIR_QUESTION (série ${rirSet!! + 1})",
+                                modifier = Modifier.fillMaxWidth(),
+                                style = MaterialTheme.typography.titleSmall,
+                                textAlign = TextAlign.Center,
+                            )
+                            RirPicker(doneSet.rir, onSelect = { onRir(rirExercise!!, rirSet, it) })
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         SecondaryButton("−15 s", onClick = { onAdjustRest(-15) }, modifier = Modifier.weight(1f))
                         SecondaryButton("+15 s", onClick = { onAdjustRest(15) }, modifier = Modifier.weight(1f))

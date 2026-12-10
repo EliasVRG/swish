@@ -28,6 +28,7 @@ import com.elias.swish.schedule.ScheduledWorkout
 import com.elias.swish.ui.agenda.AgendaScreen
 import com.elias.swish.ui.camera.rememberCameraPermission
 import com.elias.swish.ui.lifting.LiftingViewModel
+import com.elias.swish.ui.lifting.ProgramActions
 import com.elias.swish.ui.lifting.WorkoutEditScreen
 import com.elias.swish.ui.lifting.WorkoutListScreen
 import com.elias.swish.ui.lifting.WorkoutRunScreen
@@ -51,6 +52,8 @@ fun SwishApp(
     val sessions by vm.sessions.collectAsStateWithLifecycle()
     val modelStatus by vm.detection.status.collectAsStateWithLifecycle()
     val workouts by lifting.workouts.collectAsStateWithLifecycle()
+    val programs by lifting.programs.collectAsStateWithLifecycle()
+    val activeProgram by lifting.activeProgram.collectAsStateWithLifecycle()
     val workoutLogs by lifting.logs.collectAsStateWithLifecycle()
 
     // Botão/gesto de voltar do Android. No Início fica desligado e o Android fecha o app.
@@ -138,6 +141,15 @@ fun SwishApp(
             )
             Screen.Workouts -> WorkoutListScreen(
                 workouts = workouts,
+                programs = programs,
+                activeProgram = activeProgram,
+                programActions = ProgramActions(
+                    onActivate = lifting::activateProgram,
+                    onArchive = lifting::archiveProgram,
+                    onUnarchive = lifting::unarchiveProgram,
+                    onRename = lifting::renameProgram,
+                    onDelete = lifting::deleteProgram,
+                ),
                 logs = workoutLogs,
                 showingDone = lifting.listShowsDone,
                 onShowingDoneChange = { lifting.listShowsDone = it },
@@ -149,7 +161,7 @@ fun SwishApp(
                     lifting.openSummary(it)
                     screen = Screen.WorkoutSummary
                 },
-                onImport = lifting::importWorkout,
+                onImport = lifting::importText,
                 onEdit = {
                     lifting.startEdit(it)
                     screen = Screen.WorkoutEdit
@@ -176,6 +188,7 @@ fun SwishApp(
                         onAdjustRest = lifting::adjustRest,
                         onDismissCountdown = lifting::dismissCountdown,
                         onStopHold = lifting::stopHold,
+                        onRir = lifting::setRir,
                         howTo = lifting.howTo,
                         onOpenHowTo = lifting::openHowTo,
                         onCloseHowTo = lifting::closeHowTo,

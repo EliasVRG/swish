@@ -58,6 +58,10 @@ object WorkoutJson {
             WorkoutParseResult.Error(e.message)
         }
 
+    /** O treino como objeto JSON, para o programa montar a lista "treinos" com ele. */
+    internal fun encodeObject(workout: Workout, includeFormat: Boolean = true): JsonObject =
+        buildWorkoutObject(workout, includeFormat)
+
     /** Para o JSON que o próprio app guardou: ele é sempre válido, então um erro aqui é bug. */
     fun decodeStored(json: String): Workout =
         when (val result = parse(json, keepDone = true)) {
@@ -69,10 +73,16 @@ object WorkoutJson {
      * Escreve o treino no formato de importação. Um treino feito (com [Workout.performedAt])
      * leva também "executado_em", "duracao_min" e o "feito" de cada série (null se pulou).
      */
-    fun encode(workout: Workout): String {
+    fun encode(workout: Workout): String =
+        pretty.encodeToString(JsonElement.serializer(), buildWorkoutObject(workout, includeFormat = true))
+
+    /** Escreve qualquer árvore de JSON com a mesma indentação de [encode]. */
+    internal fun prettyPrint(element: JsonElement): String = pretty.encodeToString(JsonElement.serializer(), element)
+
+    private fun buildWorkoutObject(workout: Workout, includeFormat: Boolean): JsonObject {
         val performed = workout.performedAt != null
-        val root = buildJsonObject {
-            put("formato", FORMAT)
+        return buildJsonObject {
+            if (includeFormat) put("formato", FORMAT)
             put("nome", workout.name)
             workout.order?.let { put("ordem", it) }
             if (workout.days.isNotEmpty()) {
@@ -81,6 +91,7 @@ object WorkoutJson {
             put("descanso_padrao_s", workout.defaultRestSeconds)
             workout.performedAt?.let { put("executado_em", it.format(performedAtFormat)) }
             workout.durationMinutes?.let { put("duracao_min", it) }
+            if (performed) workout.program?.let { put("programa", it) }
             putJsonArray("exercicios") {
                 workout.exercises.forEach { e ->
                     add(buildJsonObject {
@@ -94,7 +105,14 @@ object WorkoutJson {
                                     writeValues(e.type, s.target)
                                     if (performed) {
                                         val done = s.done
-                                        if (done == null) put("feito", JsonNull) else putJsonObject("feito") { writeValues(e.type, done) }
+                                        if (done == null) {
+                                            put("feito", JsonNull)
+                                        } else {
+                                            putJsonObject("feito") {
+                                                writeValues(e.type, done)
+                                                if (e.type == ExerciseType.Reps) done.rir?.let { put("rir", it) }
+                                            }
+                                        }
                                     }
                                 })
                             }
@@ -104,17 +122,16 @@ object WorkoutJson {
                 }
             }
         }
-        return pretty.encodeToString(JsonElement.serializer(), root)
     }
 
     // ---------- leitura ----------
 
     /** Erro de formato; a mensagem vai direto para a tela. */
-    private class InvalidWorkout(override val message: String) : Exception(message)
+    internal class InvalidWorkout(override val message: String) : Exception(message)
 
-    private fun invalid(message: String): Nothing = throw InvalidWorkout(message)
+    internal fun invalid(message: String): Nothing = throw InvalidWorkout(message)
 
-    private fun parseRoot(text: String): JsonElement {
+    internal fun parseRoot(text: String): JsonElement {
         val notJson = "O texto não é um JSON válido. Confira se copiou tudo, do primeiro { até o último }."
         // Corta o que vier antes e depois do JSON. Se começar por [, é uma lista de treinos.
         val start = text.indexOfFirst { it == '{' || it == '[' }
@@ -128,8 +145,10 @@ object WorkoutJson {
         }
     }
 
-    private fun readWorkout(root: JsonElement, keepDone: Boolean): Workout {
-        if (root is JsonArray) invalid("Mande um treino por vez (um objeto com \"nome\" e \"exercicios\").")
+    internal fun readWorkout(root: JsonElement, keepDone: Boolean): Workout {
+        if (root is JsonArray) {
+            invalid("Mande um treino por vez, ou vários dentro de um programa (formato \"swish-programa/1\", com a lista \"treinos\").")
+        }
         if (root !is JsonObject) invalid("Esperava um objeto com \"nome\" e \"exercicios\".")
 
         val name = root["nome"].text() ?: invalid("Falta o campo \"nome\" do treino.")
@@ -148,18 +167,19 @@ object WorkoutJson {
             },
             performedAt = if (keepDone) root["executado_em"].text()?.let(::parseDateTime) else null,
             durationMinutes = if (keepDone) root["duracao_min"].number()?.toInt() else null,
+            program = if (keepDone) root["programa"].text() else null,
         )
     }
 
     /** "dias": ["seg", "qui"]. Também aceita "Segunda", "sábado"... e um texto só ("seg"). */
-    private fun readDays(element: JsonElement?): Set<DayOfWeek> {
+    internal fun readDays(element: JsonElement?, field: String = "dias", owner: String = "do treino"): Set<DayOfWeek> {
         val items = when (element) {
             null, is JsonNull -> return emptySet()
             is JsonArray -> element.toList()
             else -> listOf(element)
         }
         return items.map { item ->
-            val text = item.text() ?: invalid("Os \"dias\" do treino precisam ser textos, como [\"seg\", \"qui\"].")
+            val text = item.text() ?: invalid("Os \"$field\" $owner precisam ser textos, como [\"seg\", \"qui\"].")
             Weekdays.parse(text) ?: invalid("O dia \"$text\" não existe. Use seg, ter, qua, qui, sex, sab ou dom.")
         }.toSet()
     }
@@ -183,7 +203,7 @@ object WorkoutJson {
         val sets = series.mapIndexed { j, s ->
             val setRef = "$ref, série ${j + 1}"
             val setObj = s as? JsonObject ?: invalid("$setRef: cada série precisa ser um objeto, como { \"reps\": 10, \"peso_kg\": 40 }.")
-            val done = if (keepDone) (setObj["feito"] as? JsonObject)?.let { readValues(type, it, "$setRef, feito") } else null
+            val done = if (keepDone) (setObj["feito"] as? JsonObject)?.let { readDone(type, it, "$setRef, feito") } else null
             WorkoutSet(target = readValues(type, setObj, setRef), done = done)
         }
 
@@ -195,6 +215,18 @@ object WorkoutJson {
             restSeconds = obj["descanso_s"].seconds("$ref: o \"descanso_s\""),
             notes = obj["obs"].text(),
         )
+    }
+
+    /** O "feito" de uma série: os mesmos números do plano e, nas de reps, o "rir" se veio. */
+    private fun readDone(type: ExerciseType, obj: JsonObject, ref: String): SetValues {
+        val values = readValues(type, obj, ref)
+        if (type != ExerciseType.Reps) return values
+        val rir = obj["rir"]
+        if (rir == null || rir is JsonNull) return values
+        // "4+" também vale: é o jeito de escrever "4 ou mais".
+        val number = rir.number() ?: (rir as? JsonPrimitive)?.content?.trim()?.removeSuffix("+")?.toDoubleOrNull()
+        val value = number?.takeIf { it >= 0 } ?: invalid("$ref: \"rir\" precisa ser um número de 0 a 4 (4 = 4 ou mais).")
+        return values.copy(rir = value.toInt().coerceAtMost(RIR_MAX))
     }
 
     private fun readValues(type: ExerciseType, obj: JsonObject, ref: String): SetValues = when (type) {
@@ -230,7 +262,7 @@ object WorkoutJson {
         }
 
     /** Texto não vazio, ou null. Números também valem ("nome": 1 vira "1"). */
-    private fun JsonElement?.text(): String? =
+    internal fun JsonElement?.text(): String? =
         (this as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
 
     /** Número, aceitando também texto como "10" ou "2,5" (vírgula decimal). */

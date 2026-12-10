@@ -58,6 +58,15 @@ data class WorkoutRun(
     fun completeTimed(exercise: Int, set: Int, heldSeconds: Int): WorkoutRun =
         editSet(exercise, set) { it.copy(done = SetValues(seconds = heldSeconds.coerceAtLeast(1))) }
 
+    /**
+     * Anota o RIR (reps que ainda sobravam) de uma série já feita; null apaga a anotação.
+     * Série ainda não feita fica como está: o RIR é do que aconteceu, não do plano.
+     */
+    fun setRir(exercise: Int, set: Int, rir: Int?): WorkoutRun {
+        if (workout.exercises.getOrNull(exercise)?.sets?.getOrNull(set)?.done == null) return this
+        return editSet(exercise, set) { it.copy(done = it.done?.copy(rir = rir?.coerceIn(0, RIR_MAX))) }
+    }
+
     /** O treino feito, com a hora de início e a duração em minutos (pelo menos 1). */
     fun finish(now: LocalDateTime): Workout = workout.copy(
         performedAt = startedAt,

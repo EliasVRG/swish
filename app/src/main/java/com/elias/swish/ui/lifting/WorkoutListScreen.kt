@@ -50,7 +50,7 @@ import com.elias.swish.lifting.Exercise
 import com.elias.swish.lifting.ExerciseType
 import com.elias.swish.lifting.SetValues
 import com.elias.swish.lifting.Workout
-import com.elias.swish.lifting.WorkoutParseResult
+import com.elias.swish.lifting.ImportParseResult
 import com.elias.swish.lifting.WorkoutReport
 import com.elias.swish.lifting.WorkoutSet
 import com.elias.swish.schedule.Weekdays
@@ -66,19 +66,23 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
- * Início da aba Musculação. "Treinos" lista os planos importados (tocar abre o treino);
+ * Início da aba Musculação. "Treinos" mostra o programa ativo e os treinos dele (tocar abre o
+ * treino); o botão Programas troca, arquiva e apaga programas.
  * "Feitos" mostra os gráficos de evolução e lista os treinos já feitos (tocar abre o resumo).
  * O ⋮ de cada cartão edita ou apaga. "Relatório", no topo, exporta tudo num CSV.
  */
 @Composable
 fun WorkoutListScreen(
     workouts: List<StoredWorkout>,
+    programs: List<StoredProgram>,
+    activeProgram: StoredProgram?,
+    programActions: ProgramActions,
     logs: List<StoredWorkout>,
     showingDone: Boolean,
     onShowingDoneChange: (Boolean) -> Unit,
     onStart: (StoredWorkout) -> Unit,
     onOpenDone: (Workout) -> Unit,
-    onImport: (String) -> WorkoutParseResult,
+    onImport: (String) -> ImportParseResult,
     onEdit: (StoredWorkout) -> Unit,
     onDelete: (Long) -> Unit,
     onDeleteDone: (Long) -> Unit,
@@ -87,6 +91,7 @@ fun WorkoutListScreen(
     modifier: Modifier = Modifier,
 ) {
     var importing by rememberSaveable { mutableStateOf(false) }
+    var showingPrograms by rememberSaveable { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<StoredWorkout?>(null) }
     var deletingDone by remember { mutableStateOf<StoredWorkout?>(null) }
 
@@ -123,11 +128,20 @@ fun WorkoutListScreen(
                     DoneCard(it.workout, onClick = { onOpenDone(it.workout) }, onDelete = { deletingDone = it })
                 }
             } else {
+                if (programs.isNotEmpty()) {
+                    item { ProgramHeader(activeProgram, onOpenPrograms = { showingPrograms = true }) }
+                }
                 if (workouts.isEmpty()) {
                     item {
                         EmptyNote(
-                            "Nenhum treino ainda. Toque em Importar JSON, copie o pedido para o GPT " +
-                                "e cole aqui o JSON que ele devolver.",
+                            when {
+                                programs.isEmpty() ->
+                                    "Nenhum programa ainda. Toque em Importar JSON, copie o pedido para o GPT " +
+                                        "e cole aqui o JSON que ele devolver."
+                                activeProgram == null ->
+                                    "Nenhum programa ativo. Toque em Programas para ativar um, ou importe um novo."
+                                else -> "Este programa ainda não tem treinos. Importe um treino para ele."
+                            },
                         )
                     }
                 }
@@ -154,14 +168,26 @@ fun WorkoutListScreen(
     }
 
     if (importing) {
-        ImportSheet(onImport = onImport, onDismiss = { importing = false })
+        ImportSheet(onImport = onImport, activeProgram = activeProgram?.name, onDismiss = { importing = false })
+    }
+
+    if (showingPrograms) {
+        ProgramsSheet(
+            programs = programs,
+            actions = programActions,
+            onImport = {
+                showingPrograms = false
+                importing = true
+            },
+            onDismiss = { showingPrograms = false },
+        )
     }
 
     deleting?.let { target ->
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text("Apagar treino?") },
-            text = { Text("\"${target.workout.name}\" sai da lista. Os treinos já feitos com ele continuam em Feitos.") },
+            text = { Text("\"${target.workout.name}\" sai do programa. Os treinos já feitos com ele continuam em Feitos.") },
             confirmButton = {
                 TextButton(onClick = {
                     onDelete(target.id)
@@ -241,7 +267,7 @@ private fun ReportMenu(onShare: ((Uri?) -> Unit) -> Unit, onSave: (Uri, (Boolean
 
 /** O ⋮ no canto do cartão, com as opções em um menu. */
 @Composable
-private fun CardMenu(options: List<Pair<String, () -> Unit>>) {
+internal fun CardMenu(options: List<Pair<String, () -> Unit>>) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }, modifier = Modifier.size(40.dp)) {
@@ -409,12 +435,15 @@ private fun WorkoutListPreview() {
                 ),
                 StoredWorkout(2, previewWorkout("Treino B – Costas e bíceps").copy(order = "B")),
             ),
+            programs = emptyList(),
+            activeProgram = null,
+            programActions = ProgramActions({}, {}, {}, { _, _ -> }, {}),
             logs = emptyList(),
             showingDone = false,
             onShowingDoneChange = {},
             onStart = {},
             onOpenDone = {},
-            onImport = { WorkoutParseResult.Error("") },
+            onImport = { ImportParseResult.Error("") },
             onEdit = {},
             onDelete = {},
             onDeleteDone = {},

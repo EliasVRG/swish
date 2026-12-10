@@ -12,16 +12,21 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
 import com.elias.swish.data.HowToResult
+import com.elias.swish.data.ProgramStatus
+import com.elias.swish.data.SavedProgram
 import com.elias.swish.data.SavedWorkout
 import com.elias.swish.data.WgerRepository
 import com.elias.swish.data.WorkoutLog
 import com.elias.swish.data.db.SwishDatabase
 import com.elias.swish.lifting.Countdown
 import com.elias.swish.lifting.Exercise
+import com.elias.swish.lifting.ImportParseResult
+import com.elias.swish.lifting.ProgramJson
+import com.elias.swish.lifting.ProgramPlan
 import com.elias.swish.lifting.Workout
 import com.elias.swish.lifting.WorkoutJson
-import com.elias.swish.lifting.WorkoutParseResult
 import com.elias.swish.lifting.WorkoutReport
 import com.elias.swish.lifting.WorkoutRun
 import com.elias.swish.lifting.problem
@@ -31,6 +36,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -41,8 +47,32 @@ import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** Um treino guardado no banco, já lido do JSON. [id] é a linha no banco. */
-data class StoredWorkout(val id: Long, val workout: Workout)
+/** Um treino guardado no banco, já lido do JSON. [id] é a linha no banco; [programId], o programa do plano. */
+data class StoredWorkout(val id: Long, val workout: Workout, val programId: Long? = null)
+
+/** Um programa com os treinos dele, na ordem da divisão. */
+data class StoredProgram(
+    val id: Long,
+    val name: String,
+    val goal: String?,
+    val status: ProgramStatus,
+    val createdAt: LocalDateTime,
+    val workouts: List<StoredWorkout>,
+    /** Duração prevista do ciclo, em semanas, ou null. */
+    val weeks: Int? = null,
+    /** Quantos treinos feitos estão ligados a este programa. */
+    val sessions: Int = 0,
+    /** Quando foi o último treino feito neste programa, ou null. */
+    val lastSession: LocalDateTime? = null,
+) {
+    val isActive: Boolean get() = status == ProgramStatus.Active
+
+    /** O programa no formato de importação ("swish-programa/1"). */
+    fun toJson(): String = ProgramJson.encode(ProgramPlan(name, workouts.map { it.workout }, goal, weeks))
+}
+
+/** Os programas e os planos sem programa (só existem se algo escapou da migração). */
+private data class Plans(val programs: List<StoredProgram>, val orphans: List<StoredWorkout>)
 
 /** Um plano sendo editado: como estava ([original]), como está ([draft]) e o erro que impede salvar. */
 data class WorkoutEdit(val id: Long, val original: Workout, val draft: Workout, val error: String? = null) {
@@ -59,43 +89,140 @@ data class HowToState(val exerciseName: String, val term: String, val result: Ho
  */
 class LiftingViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val dao = SwishDatabase.get(application).workoutDao()
+    private val db = SwishDatabase.get(application)
+    private val dao = db.workoutDao()
     private val wger = WgerRepository(application)
 
     /** Se a lista abre em Feitos (depois de terminar um treino) ou em Treinos. Fica aqui para sobreviver à troca de tela. */
     var listShowsDone by mutableStateOf(false)
 
-    /** Planos na ordem da divisão (A, B, C...); os sem "ordem" vêm depois, o mais novo primeiro. */
-    val workouts: StateFlow<List<StoredWorkout>> = dao.observeWorkouts()
-        .map { rows ->
-            rows.map { StoredWorkout(it.id, WorkoutJson.decodeStored(it.json)) }
-                .sortedWith(compareBy(Workout.BY_ORDER) { it.workout })
-        }
+    /** Os programas com os planos de cada um. Planos na ordem da divisão (A, B, C...); os sem "ordem" vêm depois, o mais novo primeiro. */
+    private val plans: StateFlow<Plans> = combine(dao.observePrograms(), dao.observeWorkouts(), dao.observeLogs()) { programRows, workoutRows, logRows ->
+        val logsByProgram = logRows.filter { it.programId != null }.groupBy { it.programId }
+        val all = workoutRows
+            .map { StoredWorkout(it.id, WorkoutJson.decodeStored(it.json), it.programId) }
+            .sortedWith(compareBy(Workout.BY_ORDER) { it.workout })
+        val ids = programRows.map { it.id }.toSet()
+        Plans(
+            programs = programRows.map { p ->
+                val done = logsByProgram[p.id].orEmpty()
+                StoredProgram(
+                    p.id, p.name, p.notes, p.status, p.createdAt, all.filter { it.programId == p.id },
+                    weeks = p.weeks, sessions = done.size, lastSession = done.maxOfOrNull { it.performedAt },
+                )
+            },
+            orphans = all.filter { it.programId == null || it.programId !in ids },
+        )
+    }
         .flowOn(Dispatchers.Default) // ler o JSON fora da thread da tela
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Plans(emptyList(), emptyList()))
+
+    /** Todos os programas: o ativo primeiro, depois os outros e por último os arquivados, cada grupo do mais novo ao mais antigo. */
+    val programs: StateFlow<List<StoredProgram>> = plans
+        .map { p -> p.programs.sortedBy { it.status.ordinal } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Treinos feitos, o mais recente primeiro. */
+    /** O programa ativo, ou null se nenhum estiver ativo. */
+    val activeProgram: StateFlow<StoredProgram?> = plans
+        .map { p -> p.programs.firstOrNull { it.isActive } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Os treinos do programa ativo: são eles que aparecem em Treinos e montam a Agenda. */
+    val workouts: StateFlow<List<StoredWorkout>> = plans
+        .map { p -> p.programs.firstOrNull { it.isActive }?.workouts.orEmpty() + p.orphans }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Treinos feitos, o mais recente primeiro. Cada um com o nome do programa da época. */
     val logs: StateFlow<List<StoredWorkout>> = dao.observeLogs()
-        .map { rows -> rows.map { StoredWorkout(it.id, WorkoutJson.decodeStored(it.json)) } }
+        .map { rows ->
+            rows.map {
+                val workout = WorkoutJson.decodeStored(it.json)
+                StoredWorkout(it.id, workout.copy(program = it.programName ?: workout.program), it.programId)
+            }
+        }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /**
-     * Lê o texto colado e, se estiver certo, guarda o treino. Devolve o resultado para a tela
-     * fechar a folha ou mostrar o erro. O banco guarda o JSON reescrito pelo app (sem o texto
-     * em volta, já validado), não o texto colado.
+     * Lê o texto colado e, se estiver certo, guarda. Devolve o resultado para a tela fechar a
+     * folha ou mostrar o erro. O banco guarda o JSON reescrito pelo app (sem o texto em volta,
+     * já validado), não o texto colado.
+     *
+     * - Programa ("swish-programa/1"): vira um programa novo, que passa a ser o ativo. O que
+     *   estava ativo continua guardado em Programas, com os treinos dele.
+     * - Treino só ("swish-treino/1"): entra no programa ativo. Sem programa ativo, cria
+     *   "Meu programa" para ele.
      */
-    fun importWorkout(text: String): WorkoutParseResult {
-        val result = WorkoutJson.parse(text)
-        if (result is WorkoutParseResult.Ok) {
-            val workout = result.workout
-            viewModelScope.launch {
-                dao.insertWorkout(
-                    SavedWorkout(name = workout.name, json = WorkoutJson.encode(workout), importedAt = LocalDateTime.now()),
-                )
+    fun importText(text: String): ImportParseResult {
+        val result = ProgramJson.parse(text)
+        val now = LocalDateTime.now()
+        when (result) {
+            is ImportParseResult.Program -> viewModelScope.launch {
+                db.withTransaction {
+                    dao.deactivatePrograms()
+                    val plan = result.plan
+                    val id = dao.insertProgram(SavedProgram(name = plan.name, notes = plan.goal, status = ProgramStatus.Active, createdAt = now, weeks = plan.weeks))
+                    plan.workouts.forEach { insertPlan(it, id, now) }
+                }
             }
+            is ImportParseResult.Single -> viewModelScope.launch {
+                db.withTransaction { insertPlan(result.workout, activeProgramId(now), now) }
+            }
+            is ImportParseResult.Error -> Unit
         }
         return result
+    }
+
+    private suspend fun insertPlan(workout: Workout, programId: Long, now: LocalDateTime) {
+        dao.insertWorkout(SavedWorkout(name = workout.name, json = WorkoutJson.encode(workout), importedAt = now, programId = programId))
+    }
+
+    /** O id do programa ativo; se não houver, cria "Meu programa" (e põe nele os treinos soltos). */
+    private suspend fun activeProgramId(now: LocalDateTime): Long =
+        dao.activeProgram()?.id
+            ?: dao.insertProgram(SavedProgram(name = DEFAULT_PROGRAM_NAME, status = ProgramStatus.Active, createdAt = now))
+                .also { dao.adoptOrphanWorkouts(it) }
+
+    // ---------- Programas ----------
+
+    /** Ativa um programa; o que estava ativo fica guardado (Inativo). */
+    fun activateProgram(id: Long) {
+        viewModelScope.launch {
+            db.withTransaction {
+                dao.deactivatePrograms()
+                dao.setProgramStatus(id, ProgramStatus.Active)
+            }
+        }
+    }
+
+    /** Arquiva: some da troca rápida, mas fica guardado. Se era o ativo, fica sem programa ativo. */
+    fun archiveProgram(id: Long) {
+        viewModelScope.launch { dao.setProgramStatus(id, ProgramStatus.Archived) }
+    }
+
+    /** Tira do arquivo, como Inativo. */
+    fun unarchiveProgram(id: Long) {
+        viewModelScope.launch { dao.setProgramStatus(id, ProgramStatus.Inactive) }
+    }
+
+    fun renameProgram(id: Long, name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        viewModelScope.launch { dao.renameProgram(id, clean) }
+    }
+
+    /**
+     * Exclui o programa e os planos dele. Os treinos feitos ficam todos em Feitos, com o nome
+     * do programa da época: o histórico nunca é apagado junto.
+     */
+    fun deleteProgram(id: Long) {
+        viewModelScope.launch {
+            db.withTransaction {
+                dao.deleteWorkoutsOf(id)
+                dao.detachLogsFrom(id)
+                dao.deleteProgram(id)
+            }
+        }
     }
 
     fun deleteWorkout(id: Long) {
@@ -157,8 +284,13 @@ class LiftingViewModel(application: Application) : AndroidViewModel(application)
     // Alguns aparelhos recusam criar o ToneGenerator; aí o treino só fica sem som.
     private val tones: ToneGenerator? = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 90) }.getOrNull()
 
+    /** O programa do treino em andamento, para o treino feito guardar de onde veio. */
+    private var runProgramId: Long? = null
+
     fun startWorkout(stored: StoredWorkout) {
-        run = WorkoutRun.start(stored.workout.asPlan(), LocalDateTime.now())
+        val program = plans.value.programs.firstOrNull { it.id == stored.programId }
+        runProgramId = program?.id
+        run = WorkoutRun.start(stored.workout.asPlan().copy(program = program?.name), LocalDateTime.now())
         show(null)
     }
 
@@ -167,15 +299,20 @@ class LiftingViewModel(application: Application) : AndroidViewModel(application)
         run = run?.let(change)
     }
 
-    /** Marca ou desmarca uma série de reps. Marcar começa o descanso. */
+    /** Marca ou desmarca uma série de reps. Marcar começa o descanso, que pergunta o RIR dessa série. */
     fun toggleSet(set: Int) {
         val current = run ?: return
         val marking = !current.exercise.sets[set].isDone
         run = current.toggleDone(set)
         if (marking) {
             beep(ToneGenerator.TONE_PROP_BEEP)
-            startRest()
+            startRest(rirFor = current.exerciseIndex to set)
         }
+    }
+
+    /** Anota (ou apaga, com null) o RIR de uma série feita. */
+    fun setRir(exercise: Int, set: Int, rir: Int?) {
+        run = run?.setRir(exercise, set, rir)
     }
 
     /** Série por tempo: 3 s de preparação e depois o "Segura!". */
@@ -212,7 +349,15 @@ class LiftingViewModel(application: Application) : AndroidViewModel(application)
         val done = current.finish(LocalDateTime.now())
         if (done.doneSets > 0) {
             viewModelScope.launch {
-                dao.insertLog(WorkoutLog(name = done.name, performedAt = done.performedAt!!, json = WorkoutJson.encode(done)))
+                dao.insertLog(
+                    WorkoutLog(
+                        name = done.name,
+                        performedAt = done.performedAt!!,
+                        json = WorkoutJson.encode(done),
+                        programId = runProgramId,
+                        programName = done.program,
+                    ),
+                )
             }
             listShowsDone = true
         }
@@ -256,12 +401,22 @@ class LiftingViewModel(application: Application) : AndroidViewModel(application)
 
     // ---------- Relatório ----------
 
-    /** O CSV com todos os planos (na ordem da lista) e todos os treinos feitos, lido direto do banco. */
+    /**
+     * O CSV com os planos de todos os programas (o ativo primeiro, cada um na ordem da divisão)
+     * e todos os treinos feitos, lido direto do banco.
+     */
     private suspend fun reportCsv(): String = withContext(Dispatchers.Default) {
-        val plans = dao.observeWorkouts().first()
-            .map { WorkoutJson.decodeStored(it.json) }
-            .sortedWith(Workout.BY_ORDER)
-        val done = dao.observeLogs().first().map { WorkoutJson.decodeStored(it.json) }
+        val programs = dao.observePrograms().first().sortedBy { it.status.ordinal }
+        val rows = dao.observeWorkouts().first()
+        val plans = programs.flatMap { p ->
+            rows.filter { it.programId == p.id }
+                .map { WorkoutJson.decodeStored(it.json).copy(program = p.name) }
+                .sortedWith(Workout.BY_ORDER)
+        } + rows.filter { r -> programs.none { it.id == r.programId } }.map { WorkoutJson.decodeStored(it.json) }
+        val done = dao.observeLogs().first().map {
+            val workout = WorkoutJson.decodeStored(it.json)
+            workout.copy(program = it.programName ?: workout.program)
+        }
         WorkoutReport.csv(plans, done)
     }
 
@@ -321,10 +476,18 @@ class LiftingViewModel(application: Application) : AndroidViewModel(application)
         howTo = null
     }
 
-    private fun startRest() {
+    /** Começa o descanso do exercício da tela. [rirFor] (exercício, série) faz o descanso perguntar o RIR dessa série. */
+    private fun startRest(rirFor: Pair<Int, Int>? = null) {
         val current = run ?: return
         val seconds = current.workout.restFor(current.exercise)
-        show(Countdown.Rest(endsAt = clock() + seconds * 1_000L, totalSeconds = seconds))
+        show(
+            Countdown.Rest(
+                endsAt = clock() + seconds * 1_000L,
+                totalSeconds = seconds,
+                rirExercise = rirFor?.first,
+                rirSet = rirFor?.second,
+            ),
+        )
     }
 
     private fun completeHold(hold: Countdown.Hold, seconds: Int) {
@@ -379,6 +542,8 @@ class LiftingViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private companion object {
+        const val DEFAULT_PROGRAM_NAME = "Meu programa"
+
         fun clock(): Long = SystemClock.elapsedRealtime()
     }
 }

@@ -9,12 +9,22 @@ enum class ExerciseType { Reps, Time }
 /**
  * Os números de uma série. Num exercício de [ExerciseType.Reps] valem [reps] e [weightKg]
  * (null é peso do corpo); num de [ExerciseType.Time] vale só [seconds].
+ *
+ * [rir] só existe no que foi feito, nunca no plano: quantas reps ainda sobravam no fim da
+ * série (0 = falha, [RIR_MAX] = 4 ou mais). Null é "não anotei".
  */
 data class SetValues(
     val reps: Int = 0,
     val weightKg: Double? = null,
     val seconds: Int = 0,
+    val rir: Int? = null,
 )
+
+/** O maior RIR anotado. Guardado como 4, quer dizer "4 ou mais". */
+const val RIR_MAX = 4
+
+/** "0", "1", "2", "3", "4+" */
+fun rirLabel(rir: Int): String = if (rir >= RIR_MAX) "$RIR_MAX+" else "$rir"
 
 /** Uma série: o que o plano pede ([target]) e o que você fez ([done], null até marcar). */
 data class WorkoutSet(
@@ -51,6 +61,11 @@ data class Workout(
     val days: Set<DayOfWeek> = emptySet(),
     val performedAt: LocalDateTime? = null,
     val durationMinutes: Int? = null,
+    /**
+     * O programa a que o treino pertencia quando foi feito. Só vale nos treinos feitos: é uma
+     * foto do nome, que continua lá mesmo se o programa for renomeado ou excluído depois.
+     */
+    val program: String? = null,
 ) {
     fun restFor(exercise: Exercise): Int = exercise.restSeconds ?: defaultRestSeconds
 
@@ -68,6 +83,7 @@ data class Workout(
         exercises = exercises.map { e -> e.copy(sets = e.sets.map { it.copy(done = null) }) },
         performedAt = null,
         durationMinutes = null,
+        program = null,
     )
 
     companion object {
